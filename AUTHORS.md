@@ -1,7 +1,7 @@
 Credits
 =======
 
-Developement lead
+Development lead
 -----------------
 
 - Sergey Agievich [agievich@{bsu.by|gmail.com}] 
