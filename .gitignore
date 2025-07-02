@@ -42,14 +42,40 @@
 *.idb
 *.pdb
 
-# Kernel Module Compile Results
-*.mod*
-*.cmd
-.tmp_versions/
-modules.order
-Module.symvers
-Mkfile.old
-dkms.conf
-
 # debug information files
 *.dwo
+
+# Python files
+*.pyc
+
+# VStudio files
+*.ncb
+*.aps
+*.opt
+*.clw
+*.plg
+*.mak
+*.suo
+*.sbr
+*.res
+*.bsc
+*.sdf
+*.user
+*.manifest
+*.dep
+*.log
+*.tlog
+*.lastbuildstate
+*.ipch
+*.opensdf
+
+# IDE settings
+.vscode
+.idea
+
+# Specific files
+.DS_Store
+.aux
+openssl
+build
+clear.cmd
