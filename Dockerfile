@@ -54,3 +54,8 @@ RUN openssl kdf -keylen 32 -kdfopt iter:2 -kdfopt pass:password\
 
  RUN openssl kdf -keylen 32 -kdfopt digest:bash256 -kdfopt pass:password \
     -kdfopt salt:00112233445566778899AABBCCDDEEFF -kdfopt iter:10000 PBKDF2
+
+RUN	openssl genpkey -provider bee2prv -genparam \
+    -algorithm bign -pkeyopt params:bign-curve256v1 -out params256 
+
+RUN cat params256
