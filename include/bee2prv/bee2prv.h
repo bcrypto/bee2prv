@@ -28,6 +28,22 @@ extern "C" {
 #if OPENSSL_VERSION_MAJOR >= 3
 #include <openssl/types.h>
 
+#include "bee2/crypto/bign.h"
+
+#define PARAM_BUF_SIZE 2048
+typedef struct 
+{
+    OSSL_FUNC_BIO_read_ex_fn *c_bio_read_ex;
+    OSSL_FUNC_BIO_write_ex_fn *c_bio_write_ex;
+    OSSL_FUNC_core_obj_create_fn *c_core_obj_create;
+} core_func_table;
+
+/* Контекст провайдера */
+typedef struct 
+{
+    core_func_table core_func;
+} bee2_prv_ctx;
+
 /*!
 *******************************************************************************
 \file bee2prv.h
@@ -81,6 +97,136 @@ extern const OSSL_DISPATCH prvBash512_functions[];
 
 /* Таблица функций алгоритмa belt-pbkdf */
 extern const OSSL_DISPATCH prvBeltPBKDF_functions[];
+
+
+/*!
+*******************************************************************************
+\file bee2prv.h
+
+\section bee2prv-bign Алгоритмы и другие объекты СТБ 34.101.45-2013 (bign)
+
+Используются названия, заданные в приложениях к СТБ 34.101.45.
+
+Открытый ключ кодируется по правилам, описанным в приложении Д 
+(типы DomainParameters, ECParameters), личный ключ -- по правилам, описанным 
+в приложение Г к СТБ П 34.101.45 (тип PrivateKey).
+
+Ключи сопровождаются атрибутами-флагами, которые задают опции кодирования, 
+выработки ЭЦП, построения общего ключа. По умолчанию все флаги сброшены.
+
+Флаги кодирования:
+-	EVP_BIGN_PKEY_ENC_PARAMS_SPECIFIED: в типе DomainParameters
+	даже стандартные параметры задаются в форме specified;
+-	EVP_BIGN_PKEY_ENC_PARAMS_COFACTOR: в типе ECParameters
+	задается необязательный компонент cofactor.
+
+Флаг EVP_BIGN_PKEY_SIG_DETERMINISTIC задает использование алгоритма bign-genk
+при генерации одноразового личного ключа во время выработки ЭЦП. При установке
+флага одноразовый личный ключ строится по долговременному личному ключу 
+и хэш-значению подписываемого сообщения.
+
+Открытый ключ СТБ 34.101.45 может использоваться в протоколе Диффи -- Хеллмана
+так, как это описано в СТБ 34.101.66 (приложение A). Реализованы два метода
+построения секретного ключа по общему ключу Диффи -- Хеллмана
+(эти методы принято обозначать аббревиатурой KDF, от key derivation function):
+базовый и метод bake-kdf. Флаг EVP_BIGN_PKEY_KDF_BAKE задает выбор второго 
+метода.
+
+Базовый метод --- обе координаты ключа Диффи -- Хеллмана напрямую преобразуются 
+в строку октетов. Этот метод используется в криптонаборах СТБ 34.101.65 
+(приложение В). Максимальная длина строки -- l / 2, где l --- уровень 
+стойкости.
+
+Метод bake-kdf -- x-координата ключа Диффи --- Хеллмана, дополнительные 
+открытые данные (синхропосылка или user key material, UKM) и номер ключа 
+обрабатываются алгоритмом bake-kdf, заданным в СТБ 34.101.66. Максимальная 
+длина ключа алгоритма bake-kdf --- 32 октета. 
+
+Для настройки алгоритмов и объектов bign можно использовать следующие 
+строковые команды:
+-	params --- долговременные параметры (bign-curve256v1, bign-curve384v1
+	или bign-curve512v1);
+-	enc_params --- опции кодирования стандартных долговременных
+	параметров в DomainParameters (specified -- обязательное явное 
+	кодирование, cofactor -- при явном кодировании указывается кофактор);
+-	sig --- режим выработки ЭЦП (deterministic -- одноразовый личный ключ 
+	вырабатывается с помощью алгоритма bign-genk);
+-	kdf --- алгоритм построения ключа (bake -- алгоритм bake-kdf).
+
+Алгоритм хэширования hash должен быть совместим с параметрами params 
+(см. далее).
+
+Строковые команды будут учитываться, например, при вызове
+\code
+	openssl genpkey -algorithm bign\
+		-pkeyopt params:bign-curve256v1\
+		-pkeyopt enc_params:specified\
+		-pkeyopt enc_params:cofactor\
+        -out privkey.pem
+
+    openssl dgst\
+        -sign privkey.pem\
+        -pkeyopt sig:deterministic\
+		-pkeyopt hash:sha256\
+        file_to_sign
+\endcode
+
+Алгоритмы ЭЦП работают в связке с алгоритмами хэширования. Разрешенные сочетания:
+- алгоритмы bign уровня l = 128  вместе с belt-hash (bign-with-hspec);
+- алгоритмы bign уровня l = 192  вместе с bash384 (bign-with-bash384);
+- алгоритмы bign уровня l = 256  вместе с bash512 (bign-with-bash512);
+- алгоритмы bign уровня l = 128  вместе с bash256 (bign-with-bash256);
+- алгоритмы bign уровня l  вместе с 2l-битовым хэш-алгоритмом, отличным 
+  от предыдущих (bign-with-hspec).
+
+Первые три сочетания являются основными, они используются по умолчанию.
+Четвертое сочетание является экспериментальным. В нем поддерживаются любые 
+алгоритмы с совместимыми размерностями (например, sha256, sha384, sha512).
+
+Алгоритмы с идентификаторами bign-with-hbelt, bign-with-bashXXX не имеют 
+параметров -- они описываются типом NULL. Параметром алгоритма bign-with-hspec 
+является идентификатор связанного алгоритма хэширования.
+*******************************************************************************
+*/
+
+/*! \brief Флаг явного кодирования параметров */
+#define EVP_BIGN_PKEY_ENC_PARAMS_SPECIFIED	1
+/*! \brief Флаг кодирования кофактора */
+#define EVP_BIGN_PKEY_ENC_PARAMS_COFACTOR	2
+/*! \brief Флаг детерминированной выработки ЭЦП */
+#define EVP_BIGN_PKEY_SIG_DETERMINISTIC		4
+/*! \brief Флаг использования bake-kdf */
+#define EVP_BIGN_PKEY_KDF_BAKE				8
+
+typedef struct bign_key
+{
+	bign_params params[1];		/*< долговременные параметры */
+	octet privkey[64];			/*< личный ключ */
+	octet pubkey[128];			/*< открытый ключ */
+	u8 flags;					/*< флаги */
+	int hash_nid;				/*< рекомендуемый алгоритм хэширования */
+} bign_key;
+
+#define BIGN_POSSIBLE_SELECTIONS \
+    (OSSL_KEYMGMT_SELECT_KEYPAIR | OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS)
+
+extern const OSSL_DISPATCH bign_key_functions[];
+
+extern const OSSL_DISPATCH bign_key_encoder_functions[];
+
+extern const OSSL_DISPATCH bign_key_decoder_functions[];
+
+// Функции кодирования/декодирования ASN.1
+int evpBign_params2nid(const bign_params* params);
+int evpBign_nid2params(bign_params* params, int nid);
+
+int evpBign_asn1_i2d_params(octet** out, bool_t* specified, 
+	const bign_key* key);
+int evpBign_asn1_i2o_pubkey(octet** out, const bign_key* key);
+
+int evpBign_asn1_d2i_params(bign_key* key, bool_t* specified, 
+	const octet** in, long len);
+int evpBign_asn1_o2i_pubkey(bign_key* key, const octet** in, long len);
 
 #endif // OPENSSL_VERSION_MAJOR >= 3
 

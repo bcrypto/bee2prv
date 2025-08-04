@@ -37,7 +37,7 @@ module = \/usr\/local\/lib\/libbee2prv.so \n\
 activate = 1 \n\
 \n\#########################/g' /usr/lib/ssl/openssl.cnf
 
-RUN cat /usr/lib/ssl/openssl.cnf
+#RUN cat /usr/lib/ssl/openssl.cnf
 
 RUN openssl list -providers
 
@@ -56,6 +56,40 @@ RUN openssl kdf -keylen 32 -kdfopt iter:2 -kdfopt pass:password\
     -kdfopt salt:00112233445566778899AABBCCDDEEFF -kdfopt iter:10000 PBKDF2
 
 RUN	openssl genpkey -provider bee2prv -genparam \
-    -algorithm bign -pkeyopt params:bign-curve256v1 -out params256 
+    -algorithm bign -out params256 -pkeyopt params:bign-curve256v1 \
+    -pkeyopt enc_params:specified -pkeyopt enc_params:cofactor 
 
 RUN cat params256
+
+RUN	openssl genpkey -provider bee2prv -genparam \
+    -algorithm bign -out params256-named \
+    -pkeyopt params:bign-curve256v1 
+
+RUN cat params256-named
+
+RUN	openssl genpkey -provider bee2prv -genparam \
+    -algorithm bign -out params512 \
+    -pkeyopt enc_params:specified -pkeyopt params:bign-curve512v1 
+
+RUN cat params512
+
+RUN	openssl genpkey -provider bee2prv -genparam \
+    -algorithm bign -out params384-named \
+    -pkeyopt params:bign-curve384v1 
+
+RUN cat params384-named
+
+RUN openssl genpkey -provider bee2prv \
+    -paramfile params256 -out privkey_plain.pem
+
+RUN cat privkey_plain.pem
+
+RUN openssl genpkey -provider bee2prv \
+    -paramfile params256-named -out privkey_plain2.pem
+
+RUN cat privkey_plain2.pem
+
+RUN openssl pkey -provider bee2prv -in privkey_plain.pem -pubout \
+    -out public_key.pem 
+
+RUN cat public_key.pem

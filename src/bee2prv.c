@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief Registration of Bee2prv provider in OpenSSL
 \created 2025.07.02
-\version 2025.07.02
+\version 2025.08.01
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -13,37 +13,78 @@
 #include <openssl/opensslv.h>
 
 #if OPENSSL_VERSION_MAJOR >= 3
+
 #include <openssl/core.h>
 #include <openssl/core_dispatch.h>
 #include <openssl/provider.h>
 #include <openssl/err.h>
 #include <openssl/types.h>
 #include <openssl/params.h>
+
 #include "bee2/core/blob.h"
+#include <bee2/core/mem.h>
+#include "bee2/core/rng.h"
 #include "bee2prv/bee2prv.h"
 #include "bee2prv/info.h"
+#include "bee2prv/oids.h"
 
 /*
 *******************************************************************************
 Управление контекстом
 *******************************************************************************
 */
-/* Контекст провайдера */
-typedef struct {
-    int version;    /* Заглушка. Контекст не может быть пустым */
-} BEE2_PROVIDER_CTX;
+
+static void core_func_dispatch(core_func_table* func, const OSSL_DISPATCH *fns)
+{
+    for (; fns->function_id != 0; fns++) 
+    {
+        switch (fns->function_id) 
+        {
+        case OSSL_FUNC_BIO_READ_EX:
+            func->c_bio_read_ex = OSSL_FUNC_BIO_read_ex(fns);
+            break;
+        case OSSL_FUNC_BIO_WRITE_EX:
+            func->c_bio_write_ex = OSSL_FUNC_BIO_write_ex(fns);
+            break;
+        case OSSL_FUNC_CORE_OBJ_CREATE:
+            func->c_core_obj_create = OSSL_FUNC_core_obj_create(fns);
+            break;
+        }
+    }
+}
+
+#define OBJ_REG(name)\
+	if (NID_##name == NID_undef) \
+		prv->core_func.c_core_obj_create(core, OID_##name, SN_##name, LN_##name);
+
+
+static void register_objects(void *provctx, const OSSL_CORE_HANDLE *core)
+{
+    bee2_prv_ctx* prv = (bee2_prv_ctx*) provctx;
+    OBJ_REG(bign_pubkey);
+    OBJ_REG(bign_curve256v1);
+    OBJ_REG(bign_curve384v1);
+    OBJ_REG(bign_curve512v1);
+    OBJ_REG(bign_primefield);
+}
 
 /* Инициализация провайдера */
 static void *bee2_provider_ctx_new(
     const OSSL_CORE_HANDLE *core, const OSSL_DISPATCH *in
 ) {
-    blob_t blob = blobCreate(sizeof(BEE2_PROVIDER_CTX));
-    BEE2_PROVIDER_CTX* ctx = (BEE2_PROVIDER_CTX*) blob;
+    bee2_prv_ctx* ctx = blobCreate(sizeof(bee2_prv_ctx));
     if (!ctx) {
         return NULL;
     }
     /* Инициализация полей контекста */
-    ctx->version = 1;
+    memSetZero(&(ctx->core_func), sizeof(core_func_table));
+    core_func_dispatch(&(ctx->core_func), in);
+    register_objects(ctx, core);
+    //ctx->core_handle = core;
+    if (rngCreate(0, 0) != ERR_OK) {
+        blobClose(ctx);
+        return NULL;
+    }
     return ctx;
 }
 
@@ -51,6 +92,8 @@ static void *bee2_provider_ctx_new(
 static void bee2_provider_ctx_free(void *provctx) {
     blob_t blob = (blob_t) provctx;
     if (blob) {
+        if(rngIsValid())
+            rngClose();
         blobClose(blob);
     }
 }
@@ -121,6 +164,35 @@ static const OSSL_ALGORITHM bee2_provider_kdfs[] = {
     { NULL, NULL, NULL, NULL }
 };
 
+/* Алгоритмы управления ключами bign */
+static const OSSL_ALGORITHM bee2_provider_keymgmt[] = {
+    { "bign", "provider=bee2pro", 
+        bign_key_functions,  "BIGN key management"},
+    { NULL, NULL, NULL, NULL }
+};
+
+/* Кодеры ключей и параметров bign */
+static const OSSL_ALGORITHM bee2_provider_encoders[] = {
+    { "bign", "provider=bee2pro,output=PEM,structure=type-specific", 
+        bign_key_encoder_functions, "Encoder for BIGN domain parameters" },
+    { "bign", "provider=bee2pro,output=PEM,structure=PrivateKeyInfo", 
+        bign_key_encoder_functions, "Encoder for BIGN private key" },
+    { "bign", "provider=bee2pro,output=PEM,structure=SubjectPublicKeyInfo", 
+        bign_key_encoder_functions, "Encoder for BIGN public key" },
+    { NULL, NULL, NULL, NULL }
+};
+
+/* Декодеры ключей и параметров bign */
+static const OSSL_ALGORITHM bee2_provider_decoders[] = {
+    { "bign", "provider=bee2pro,input=PEM,structure=type-specific", 
+        bign_key_decoder_functions, "Decoder for BIGN domain parameters" },
+    { "bign", "provider=bee2pro,input=DER,structure=PrivateKeyInfo", 
+        bign_key_decoder_functions, "Decoder for BIGN private key" },
+    { "bign", "provider=bee2pro,input=DER,structure=SubjectPublicKeyInfo", 
+        bign_key_decoder_functions, "Decoder for BIGN public key" },
+    { NULL, NULL, NULL, NULL }
+};
+
 /* Функция запроса реализованных в провайдере алгоритмов */
 static const OSSL_ALGORITHM *bee2_provider_query_operation(
     void *provctx, int operation_id, int *no_cache
@@ -134,6 +206,15 @@ static const OSSL_ALGORITHM *bee2_provider_query_operation(
         case OSSL_OP_KDF:
             /* Алгоритм belt-pbkdf */
             return bee2_provider_kdfs; 
+        case OSSL_OP_KEYMGMT:
+            /* Алгоритмы управления ключами bign */
+            return bee2_provider_keymgmt;
+        case OSSL_OP_ENCODER:
+            /* Кодеры ключей и параметров bign */
+            return bee2_provider_encoders;
+        case OSSL_OP_DECODER:
+            /* Декодеры ключей и параметров bign */
+           return bee2_provider_decoders;
         case OSSL_OP_CIPHER:
             /* Симметричное шифрование */
             return NULL; 

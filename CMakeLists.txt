@@ -136,6 +136,11 @@ set(src
   src/bash_md.c
   src/belt_md.c
   src/belt_pbkdf.c
+  src/oids.c
+  src/bign_kmgmt.c
+  src/bign_dec.c
+  src/bign_enc.c
+  src/bign_asn1.c
 )
 
 if(NOT LIB_INSTALL_DIR)
