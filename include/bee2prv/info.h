@@ -23,20 +23,20 @@
 
 #define BEE2PRV_NAME			"Bee2prv"
 #define BEE2PRV_VERSION_MAJOR	"0"
-#define BEE2PRV_VERSION_MINOR 	"1"
+#define BEE2PRV_VERSION_MINOR 	"2"
 #define BEE2PRV_VERSION_PATCH	"1"
 
 #define BEE2PRV_VERSION\
 		BEE2PRV_VERSION_MAJOR "." BEE2PRV_VERSION_MINOR "." BEE2PRV_VERSION_PATCH
 
 #define BEE2PRV_VERSION_NUM\
-		0, 1, 1
+		0, 2, 1
 
 /*!
 *******************************************************************************
 \mainpage Криптографический провайдер Bee2prv для OpenSSL
 
-\version 0.1.1
+\version 0.2.1
 
 \section toc Содержание
 

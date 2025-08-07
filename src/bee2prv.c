@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief Registration of Bee2prv provider in OpenSSL
 \created 2025.07.02
-\version 2025.08.01
+\version 2025.08.07
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -111,7 +111,7 @@ static void bee2_provider_ctx_free(void *provctx) {
 команде: openssl list -providers
 *******************************************************************************
 */
-static const OSSL_PARAM bee2pro_param_types[] = {
+static const OSSL_PARAM bee2prv_param_types[] = {
     {"name", OSSL_PARAM_UTF8_PTR, NULL, 0, 0},
     {"version", OSSL_PARAM_UTF8_PTR, NULL, 0, 0},
     {"status", OSSL_PARAM_INTEGER, NULL, 0, 0},
@@ -119,7 +119,7 @@ static const OSSL_PARAM bee2pro_param_types[] = {
 };
 
 const OSSL_PARAM *bee2_provider_gettable_params(void *provctx) {
-    return bee2pro_param_types;
+    return bee2prv_param_types;
 }
 
 int bee2_provider_get_params(void *provctx, OSSL_PARAM params[]) {
@@ -146,50 +146,94 @@ int bee2_provider_get_params(void *provctx, OSSL_PARAM params[]) {
 /* Хэширование */
 static const OSSL_ALGORITHM bee2_provider_digests[] = 
 {
-    { "belt-hash:1.2.112.0.2.0.34.101.31.81", "provider=bee2pro", 
+    { "belt-hash:1.2.112.0.2.0.34.101.31.81", "provider=bee2prv", 
         prvBeltHash_functions, "The Belt hashing algorithm (belt-hash)"},
-    { "bash256:1.2.112.0.2.0.34.101.77.11", "provider=bee2pro", 
+    { "bash256:1.2.112.0.2.0.34.101.77.11", "provider=bee2prv", 
         prvBash256_functions, "The Bash hashing algorithm (bash256)"},
-    { "bash384:1.2.112.0.2.0.34.101.77.12", "provider=bee2pro", 
+    { "bash384:1.2.112.0.2.0.34.101.77.12", "provider=bee2prv", 
         prvBash384_functions, "The Bash hashing algorithm (bash384)"},
-    { "bash512:1.2.112.0.2.0.34.101.77.13", "provider=bee2pro", 
+    { "bash512:1.2.112.0.2.0.34.101.77.13", "provider=bee2prv", 
         prvBash512_functions, "The Bash hashing algorithm (bash512)"},
     { NULL, NULL, NULL, NULL }
 };
 
 /* Алгоритм belt-pbkdf */
 static const OSSL_ALGORITHM bee2_provider_kdfs[] = {
-    { "belt-pbkdf:1.2.112.0.2.0.34.101.31.111", "provider=bee2pro", 
+    { "belt-pbkdf:1.2.112.0.2.0.34.101.31.111", "provider=bee2prv", 
         prvBeltPBKDF_functions, "Belt-pbkdf password-based kdf" },
     { NULL, NULL, NULL, NULL }
 };
 
 /* Алгоритмы управления ключами bign */
 static const OSSL_ALGORITHM bee2_provider_keymgmt[] = {
-    { "bign", "provider=bee2pro", 
+    { "bign", "provider=bee2prv", 
         bign_key_functions,  "BIGN key management"},
     { NULL, NULL, NULL, NULL }
 };
 
 /* Кодеры ключей и параметров bign */
 static const OSSL_ALGORITHM bee2_provider_encoders[] = {
-    { "bign", "provider=bee2pro,output=PEM,structure=type-specific", 
+    { "bign", "provider=bee2prv,output=PEM,structure=type-specific", 
         bign_key_encoder_functions, "Encoder for BIGN domain parameters" },
-    { "bign", "provider=bee2pro,output=PEM,structure=PrivateKeyInfo", 
+    { "bign", "provider=bee2prv,output=PEM,structure=PrivateKeyInfo", 
         bign_key_encoder_functions, "Encoder for BIGN private key" },
-    { "bign", "provider=bee2pro,output=PEM,structure=SubjectPublicKeyInfo", 
+    { "bign", "provider=bee2prv,output=PEM,structure=SubjectPublicKeyInfo", 
         bign_key_encoder_functions, "Encoder for BIGN public key" },
     { NULL, NULL, NULL, NULL }
 };
 
 /* Декодеры ключей и параметров bign */
 static const OSSL_ALGORITHM bee2_provider_decoders[] = {
-    { "bign", "provider=bee2pro,input=PEM,structure=type-specific", 
+    { "bign", "provider=bee2prv,input=PEM,structure=type-specific", 
         bign_key_decoder_functions, "Decoder for BIGN domain parameters" },
-    { "bign", "provider=bee2pro,input=DER,structure=PrivateKeyInfo", 
+    { "bign", "provider=bee2prv,input=DER,structure=PrivateKeyInfo", 
         bign_key_decoder_functions, "Decoder for BIGN private key" },
-    { "bign", "provider=bee2pro,input=DER,structure=SubjectPublicKeyInfo", 
+    { "bign", "provider=bee2prv,input=DER,structure=SubjectPublicKeyInfo", 
         bign_key_decoder_functions, "Decoder for BIGN public key" },
+    { NULL, NULL, NULL, NULL }
+};
+
+#define BELT_CIPHER(name, mode, keylen, id) \
+{ #name ":1.2.112.0.2.0.34.101.31." #id, "provider=bee2prv", \
+prvBelt## mode ## keylen ##_functions, \
+"Belt encryption algorithm" #mode "(" #keylen ")" }
+
+static const OSSL_ALGORITHM bee2_provider_ciphers[] = {
+    BELT_CIPHER(belt-ecb128, ECB, 128, 11),
+    BELT_CIPHER(belt-ecb192, ECB, 192, 12),
+    BELT_CIPHER(belt-ecb256, ECB, 256, 13),
+    BELT_CIPHER(belt-cbc128, CBC, 128, 21),
+    BELT_CIPHER(belt-cbc192, CBC, 192, 22),
+    BELT_CIPHER(belt-cbc256, CBC, 256, 23),
+    BELT_CIPHER(belt-cfb128, CFB, 128, 31),
+    BELT_CIPHER(belt-cfb192, CFB, 192, 32),
+    BELT_CIPHER(belt-cfb256, CFB, 256, 33),
+    BELT_CIPHER(belt-ctr128, CTR, 128, 41),
+    BELT_CIPHER(belt-ctr192, CTR, 192, 42),
+    BELT_CIPHER(belt-ctr256, CTR, 256, 43),
+    
+    BELT_CIPHER(belt-dwp128, DWP, 128, 61),
+    BELT_CIPHER(belt-dwp192, DWP, 192, 62),
+    BELT_CIPHER(belt-dwp256, DWP, 256, 63),
+    BELT_CIPHER(belt-che128, CHE, 128, 64),
+    BELT_CIPHER(belt-che192, CHE, 192, 65),
+    BELT_CIPHER(belt-che256, CHE, 256, 66),
+    BELT_CIPHER(belt-kwp128, KWP, 128, 71),
+    BELT_CIPHER(belt-kwp192, KWP, 192, 72),
+    BELT_CIPHER(belt-kwp256, KWP, 256, 73),
+
+    { "bash-prg-ae1281:1.2.112.0.2.0.34.101.77.31", "provider=bee2prv", 
+        prvBashPrgAE1281_functions, "Bash encryption algorithm (128, 1)" },
+    { "bash-prg-ae1282:1.2.112.0.2.0.34.101.77.32", "provider=bee2prv", 
+        prvBashPrgAE1282_functions, "Bash encryption algorithm (128, 2)" },
+    { "bash-prg-ae1921:1.2.112.0.2.0.34.101.77.34", "provider=bee2prv", 
+        prvBashPrgAE1921_functions, "Bash encryption algorithm (192, 1)" },
+    { "bash-prg-ae1922:1.2.112.0.2.0.34.101.77.34", "provider=bee2prv", 
+        prvBashPrgAE1922_functions, "Bash encryption algorithm (192, 2)" },
+    { "bash-prg-ae2561:1.2.112.0.2.0.34.101.77.35", "provider=bee2prv", 
+        prvBashPrgAE2561_functions, "Bash encryption algorithm (256, 1)" },
+    { "bash-prg-ae2562:1.2.112.0.2.0.34.101.77.36", "provider=bee2prv", 
+        prvBashPrgAE2562_functions, "Bash encryption algorithm (256, 2)" },
     { NULL, NULL, NULL, NULL }
 };
 
@@ -217,7 +261,7 @@ static const OSSL_ALGORITHM *bee2_provider_query_operation(
            return bee2_provider_decoders;
         case OSSL_OP_CIPHER:
             /* Симметричное шифрование */
-            return NULL; 
+            return bee2_provider_ciphers; 
         default:
             return NULL; /* Операция не поддерживается */
     }

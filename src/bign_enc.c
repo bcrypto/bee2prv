@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Bign key encoders for Bee2prv provider
 \created 2025.07.31
-\version 2025.08.01
+\version 2025.08.07
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -171,15 +171,13 @@ static int bign_key_encoder_encode(
 ) {
     const bign_key *pkey = (const bign_key *)key;
     bign_encoder_ctx *ctx = (bign_encoder_ctx *)vctx;
-    octet* param = 0;
     octet* privkey = 0;
     octet* pk = 0;
 	char buf[PARAM_BUF_SIZE];
 	size_t len = PARAM_BUF_SIZE;
 	size_t written = 0;
     char* walker = buf;
-    int params_type; 
-    PKCS8_PRIV_KEY_INFO* p8;
+    PKCS8_PRIV_KEY_INFO* p8 = NULL;
     X509_PUBKEY* pubkey;
     int ret = 0;
 
@@ -237,10 +235,6 @@ static int bign_key_encoder_encode(
     ret = 1;
     return 1;
 err:
-	if (params_type == V_ASN1_SEQUENCE)
-		ASN1_STRING_free((ASN1_STRING*)param);
-	else if (params_type == V_ASN1_OBJECT)
-		ASN1_OBJECT_free((ASN1_OBJECT*)param);
  	if (privkey)
  		OPENSSL_free(privkey);
     PKCS8_PRIV_KEY_INFO_free(p8);

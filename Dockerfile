@@ -93,3 +93,90 @@ RUN openssl pkey -provider bee2prv -in privkey_plain.pem -pubout \
     -out public_key.pem 
 
 RUN cat public_key.pem
+
+RUN openssl genpkey -paramfile params256 -belt-dwp128 -pass pass:root \
+    -out pkey_dwp.pem 
+
+RUN cat pkey_dwp.pem
+
+RUN openssl pkey -in pkey_dwp.pem -check -passin pass:root   
+
+RUN openssl enc -belt-dwp128 -provider bee2prv -in ../.gitmodules \
+    -out text.bin -K 00112233445566778899AABBCCDDEEFF -iv 00112233445566778899AABBCCDDEEFF
+
+RUN od -t x1 -An text.bin
+
+RUN openssl enc -d -belt-dwp128 -provider bee2prv -in text.bin -out text.txt \
+     -K 00112233445566778899AABBCCDDEEFF -iv 00112233445566778899AABBCCDDEEFF
+
+RUN cat text.txt
+
+RUN openssl enc -belt-che256 -provider bee2prv -in ../.gitmodules \
+    -out text2.bin  -iv 00112233445566778899AABBCCDDEEFF \
+    -K 00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF
+
+RUN od -t x1 -An text2.bin
+
+RUN openssl enc -d -belt-che256 -provider bee2prv -in text2.bin \
+      -out text2.txt -iv 00112233445566778899AABBCCDDEEFF \
+     -K 00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF
+
+RUN openssl enc -bash-prg-ae2561 -provider bee2prv -in ../.gitmodules \
+    -out text3.bin  \
+    -iv 00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF \
+    -K 00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF
+
+RUN od -t x1 -An text3.bin
+
+RUN openssl enc -d -bash-prg-ae2561 -provider bee2prv -in text3.bin \
+      -out text3.txt \
+      -iv 00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF \
+     -K 00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF
+
+RUN cat text3.txt
+
+RUN openssl enc -belt-ecb128 -provider bee2prv -in ../.gitmodules \
+    -out text.bin -K 00112233445566778899AABBCCDDEEFF
+
+RUN od -t x1 -An text.bin
+
+RUN openssl enc -d -belt-ecb128 -provider bee2prv -in text.bin \
+    -out text.txt -K 00112233445566778899AABBCCDDEEFF
+
+RUN cat text.txt
+
+RUN openssl enc -belt-cbc192 -provider bee2prv -in ../.gitmodules \
+    -out text.bin -iv 00112233445566778899AABBCCDDEEFF \
+    -K 00112233445566778899AABBCCDDEEFF0011223344556677 
+
+RUN od -t x1 -An text.bin
+
+RUN openssl enc -d -belt-cbc192 -provider bee2prv -in text.bin \
+    -out text.txt -iv 00112233445566778899AABBCCDDEEFF \
+    -K 00112233445566778899AABBCCDDEEFF0011223344556677
+
+RUN cat text.txt
+
+RUN openssl enc -belt-cfb192 -provider bee2prv -in ../.gitmodules \
+    -out text.bin -iv 00112233445566778899AABBCCDDEEFF \
+    -K 00112233445566778899AABBCCDDEEFF0011223344556677 
+
+RUN od -t x1 -An text.bin
+
+RUN openssl enc -d -belt-cfb192 -provider bee2prv -in text.bin \
+    -out text.txt -iv 00112233445566778899AABBCCDDEEFF \
+    -K 00112233445566778899AABBCCDDEEFF0011223344556677
+
+RUN cat text.txt
+
+RUN openssl enc -belt-ctr256 -provider bee2prv -in ../.gitmodules \
+    -out text.bin -iv 00112233445566778899AABBCCDDEEFF \
+    -K 00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF
+
+RUN od -t x1 -An text.bin
+
+RUN openssl enc -d -belt-ctr256 -provider bee2prv -in text.bin \
+    -out text.txt -iv 00112233445566778899AABBCCDDEEFF \
+    -K 00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF
+
+RUN cat text.txt

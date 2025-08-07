@@ -4,7 +4,7 @@
 \project bee2prv [Provider for bee2 usage in OpenSSL]
 \brief Definitions and interfaces for Bee2prv provider
 \created 2025.07.02
-\version 2025.07.02
+\version 2025.08.07
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -227,6 +227,35 @@ int evpBign_asn1_i2o_pubkey(octet** out, const bign_key* key);
 int evpBign_asn1_d2i_params(bign_key* key, bool_t* specified, 
 	const octet** in, long len);
 int evpBign_asn1_o2i_pubkey(bign_key* key, const octet** in, long len);
+
+// ciphers
+const OSSL_PARAM* cipher_gettable_params(void *provctx);
+int cipher_get_params(
+	OSSL_PARAM params[], unsigned int mode, uint64_t flags, 
+	size_t keylen, size_t blksize, size_t ivlen
+);
+const OSSL_PARAM* cipher_gettable_ctx_params(void *ctx, void *provctx); 
+
+#define BELT_CIPHER_FUNC(mode) \
+extern const OSSL_DISPATCH prvBelt ## mode ##128_functions[];\
+extern const OSSL_DISPATCH prvBelt ## mode ##192_functions[];\
+extern const OSSL_DISPATCH prvBelt ## mode ##256_functions[];
+
+BELT_CIPHER_FUNC(ECB)
+BELT_CIPHER_FUNC(CBC)
+BELT_CIPHER_FUNC(CFB)
+BELT_CIPHER_FUNC(CTR)
+
+BELT_CIPHER_FUNC(DWP)
+BELT_CIPHER_FUNC(CHE)
+BELT_CIPHER_FUNC(KWP)
+
+extern const OSSL_DISPATCH prvBashPrgAE1281_functions[];
+extern const OSSL_DISPATCH prvBashPrgAE1282_functions[];
+extern const OSSL_DISPATCH prvBashPrgAE1921_functions[];
+extern const OSSL_DISPATCH prvBashPrgAE1922_functions[];
+extern const OSSL_DISPATCH prvBashPrgAE2561_functions[];
+extern const OSSL_DISPATCH prvBashPrgAE2562_functions[];
 
 #endif // OPENSSL_VERSION_MAJOR >= 3
 

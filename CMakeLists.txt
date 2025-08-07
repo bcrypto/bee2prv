@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.5...4.0)
 project(BEE2PRV C)
 
 set(BEE2PRV_VERSION_MAJOR "0")
-set(BEE2PRV_VERSION_MINOR "1")
+set(BEE2PRV_VERSION_MINOR "2")
 set(BEE2PRV_VERSION_PATCH "1")
 set(BEE2PRV_VERSION 
   "${BEE2PRV_VERSION_MAJOR}.${BEE2PRV_VERSION_MINOR}.${BEE2PRV_VERSION_PATCH}")
@@ -141,6 +141,8 @@ set(src
   src/bign_dec.c
   src/bign_enc.c
   src/bign_asn1.c
+  src/belt_cipher.c
+  src/bash_cipher.c
 )
 
 if(NOT LIB_INSTALL_DIR)
