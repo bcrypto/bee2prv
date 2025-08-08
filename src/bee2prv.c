@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief Registration of Bee2prv provider in OpenSSL
 \created 2025.07.02
-\version 2025.08.07
+\version 2025.08.08
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -193,6 +193,12 @@ static const OSSL_ALGORITHM bee2_provider_decoders[] = {
     { NULL, NULL, NULL, NULL }
 };
 
+static const OSSL_ALGORITHM bee2_provider_signatures[] = {
+    { "bign", "provider=bee2prv", bign_signature_functions, 
+        "STB 34.101.45 (bign): digital signature" },
+    { NULL, NULL, NULL, NULL }
+};
+
 #define BELT_CIPHER(name, mode, keylen, id) \
 { #name ":1.2.112.0.2.0.34.101.31." #id, "provider=bee2prv", \
 prvBelt## mode ## keylen ##_functions, \
@@ -259,6 +265,9 @@ static const OSSL_ALGORITHM *bee2_provider_query_operation(
         case OSSL_OP_DECODER:
             /* Декодеры ключей и параметров bign */
            return bee2_provider_decoders;
+        case OSSL_OP_SIGNATURE:
+            /* Алгоритмы ЭЦП bign */
+            return bee2_provider_signatures;
         case OSSL_OP_CIPHER:
             /* Симметричное шифрование */
             return bee2_provider_ciphers; 
