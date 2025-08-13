@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Bign signature for Bee2prv provider
 \created 2025.08.08
-\version 2025.08.08
+\version 2025.08.13
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -72,7 +72,6 @@ static void *provBign_newctx(void *provctx, const char *propquery)
 }
 
 /* Обработка параметров */
-
 
 void print_params(const OSSL_PARAM params[])
 {
