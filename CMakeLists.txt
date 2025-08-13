@@ -144,6 +144,7 @@ set(src
   src/belt_cipher.c
   src/bash_cipher.c
   src/bign_sign.c
+  src/bign_cipher.c
 )
 
 if(NOT LIB_INSTALL_DIR)

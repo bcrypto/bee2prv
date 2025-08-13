@@ -27,6 +27,7 @@ extern "C" {
 
 #if OPENSSL_VERSION_MAJOR >= 3
 #include <openssl/types.h>
+#include <openssl/core_dispatch.h>
 
 #include "bee2/crypto/bign.h"
 
@@ -217,6 +218,8 @@ extern const OSSL_DISPATCH bign_key_encoder_functions[];
 extern const OSSL_DISPATCH bign_key_decoder_functions[];
 
 extern const OSSL_DISPATCH bign_signature_functions[];
+
+extern const OSSL_DISPATCH bign_cipher_functions[];
 
 const char* bign_default_md(int l);
 
