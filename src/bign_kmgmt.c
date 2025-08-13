@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Bign key management for Bee2prv provider
 \created 2025.07.31
-\version 2025.08.01
+\version 2025.08.13
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -43,19 +43,34 @@ OSSL_FUNC_KEYMGMT_EXPORT требует наличия OSSL_FUNC_KEYMGMT_EXPORT_
 OSSL_FUNC_KEYMGMT_IMPORT требует наличия OSSL_FUNC_KEYMGMT_IMPORT_TYPES
 */
 
+const char* bign_default_md(int l) 
+{
+    switch(l) 
+    {
+        case 128:
+            return "belt-hash";
+        case 192:
+            return "bash386";
+        case 256:
+            return  "bash512";
+        default:
+            return NULL;
+    }
+}
+
 typedef struct bign_gen_ctx
 {
-	int params_nid;		/*< идентификатор параметров */	
-	u8 flags;			/*< флаги */
-	bign_params params[1];
-    int selection;
+	int params_nid;		    /*< идентификатор параметров */	
+	u8 flags;			    /*< флаги */
+	bign_params params[1];  /*< параметры */	
+    int selection;          /*< выбор объектов генерации */
 } bign_gen_ctx;
 
 // Функция OSSL_FUNC_keymgmt_has() должна проверять наличие всех опций,
 // указанных в селекторе и возвращать 1 только в случае наличия всех объектов,
 // заданных битами селектора. В случае отсуствия ключей или параметров
 // соотвествующая область памяти обнуляется.
-static int provBign_key_has(const void *keydata, int selection)
+static int prvBign_key_has(const void *keydata, int selection)
 {
     const bign_key *key = keydata;
     int ok = 1;
@@ -73,26 +88,25 @@ static int provBign_key_has(const void *keydata, int selection)
     return ok;
 }
 
-static void *provBign_key_newctx(void *provctx) {
+static void *prvBign_key_newctx(void *provctx) 
+{
     bign_key *ctx = blobCreate(sizeof(bign_key));
-    if (ctx == NULL) {
+    if (ctx == NULL) 
         return NULL;
-    }
     memSetZero(ctx, sizeof(bign_key));
     return ctx;
 }
 
-static void provBign_key_freectx(void *vctx) {
-    bign_key *ctx = (bign_key *)vctx;
-    if (ctx) {
-        blobClose(ctx);
-    }
+static void prvBign_key_freectx(void *vctx) {
+    blobClose(vctx);
 }
 
- void *provBign_key_load(const void *reference, size_t size) {
+ void *prvBign_key_load(const void *reference, size_t size) 
+ {
     bign_key *ctx;
 
-    if (size == sizeof(bign_key)) {
+    if (size == sizeof(bign_key)) 
+    {
         /* В ссылке передается адрес объекта */
         ctx = *(bign_key **)reference;
 
@@ -103,21 +117,64 @@ static void provBign_key_freectx(void *vctx) {
     return NULL;
 }
 
+// Обязательные параметры. Используются при проверке подписи.
+static const OSSL_PARAM *prvBign_key_gettable_params(void *provctx) 
+{
+    static const OSSL_PARAM params[] = 
+    {
+        OSSL_PARAM_int("bits", NULL),
+        OSSL_PARAM_int("security-bits", NULL),
+        OSSL_PARAM_int("security-category", NULL),
+        OSSL_PARAM_int("max-size", NULL),
+        OSSL_PARAM_utf8_string("default-digest", NULL, 0),
+        OSSL_PARAM_END
+    };
+    return params;
+}  
+
+static int prvBign_key_get_params(void *keydata, OSSL_PARAM params[]) 
+{
+    bign_key *key = (bign_key *)keydata;
+    OSSL_PARAM *p;
+    int l;
+    if (!key)
+        return 1;
+    l = key->params->l;
+    if (((p = OSSL_PARAM_locate(params, "default-digest")) != NULL)
+        && (l == 128 || l == 192 || l == 256) 
+        && !OSSL_PARAM_set_utf8_string(p, bign_default_md(l)))
+        return 0;     
+    if ((p = OSSL_PARAM_locate(params, "max-size")) != NULL
+        && !OSSL_PARAM_set_int(p, l * 3))
+        return 0;
+    if ((p = OSSL_PARAM_locate(params, "bits")) != NULL
+        && !OSSL_PARAM_set_int(p, l * 2))
+        return 0;
+    if ((p = OSSL_PARAM_locate(params, "security-bits")) != NULL
+        && !OSSL_PARAM_set_int(p, l))
+        return 0;
+    if ((p = OSSL_PARAM_locate(params, "security-category")) != NULL
+        && !OSSL_PARAM_set_int(p, 0))
+        return 0;
+    return 1;
+}
+
 /*
 *******************************************************************************
 Генерация ключей и параметров bign
 *******************************************************************************
 */
 
-static void *provBign_gen_init(void *provctx, int selection,
-                          const OSSL_PARAM params[])
-{
+static void *prvBign_gen_init(
+    void *provctx, int selection,const OSSL_PARAM params[]
+) {
     struct bign_gen_ctx *gctx = NULL;
 
     if ((selection & BIGN_POSSIBLE_SELECTIONS) == 0)
         return NULL;
 
-    if ((gctx = blobCreate(sizeof(*gctx))) != NULL) {
+    if ((gctx = blobCreate(sizeof(*gctx))) != NULL) 
+    {
         gctx->selection = selection;
         gctx->params_nid = NID_undef;
         gctx->flags = 0;
@@ -125,7 +182,7 @@ static void *provBign_gen_init(void *provctx, int selection,
     return gctx;
 }
 
-static int provBign_gen_set_params(void *genctx, const OSSL_PARAM params[])
+static int prvBign_gen_set_params(void *genctx, const OSSL_PARAM params[])
 {
     struct bign_gen_ctx *gctx = genctx;
     const OSSL_PARAM *p;
@@ -137,8 +194,10 @@ static int provBign_gen_set_params(void *genctx, const OSSL_PARAM params[])
     
     // долговременные параметры
     p = OSSL_PARAM_locate_const(params, "params");
-    if (p != NULL) {
-        if (p->data_type != OSSL_PARAM_UTF8_STRING || p->data_size > 15) {
+    if (p != NULL) 
+    {
+        if (p->data_type != OSSL_PARAM_UTF8_STRING || p->data_size > 15) 
+        {
             ERR_raise(ERR_LIB_PROV, ERR_R_PASSED_INVALID_ARGUMENT);
             return 0;
         }
@@ -154,7 +213,8 @@ static int provBign_gen_set_params(void *genctx, const OSSL_PARAM params[])
 
     // опции кодирования параметров
     p = OSSL_PARAM_locate_const(params, "enc_params");
-    if (p != NULL) {
+    if (p != NULL) 
+    {
         if (strEq(p->data, "specified"))
 			gctx->flags |= EVP_BIGN_PKEY_ENC_PARAMS_SPECIFIED;
 		if (strEq(p->data, "cofactor"))
@@ -163,10 +223,11 @@ static int provBign_gen_set_params(void *genctx, const OSSL_PARAM params[])
     return 1;
 }
 
-static const OSSL_PARAM *provBign_gen_settable_params(ossl_unused void *genctx,
-                                                 ossl_unused void *provctx)
-{
-    static OSSL_PARAM settable[] = {
+static const OSSL_PARAM *prvBign_gen_settable_params(
+    void *genctx, void *provctx
+) {
+    static OSSL_PARAM settable[] = 
+    {
         OSSL_PARAM_utf8_string("params", NULL, 0),                         
         OSSL_PARAM_utf8_string("enc_params", NULL, 0),                                                
         OSSL_PARAM_END
@@ -174,7 +235,7 @@ static const OSSL_PARAM *provBign_gen_settable_params(ossl_unused void *genctx,
     return settable;
 }
 
-static int provBign_gen_set_template(void *genctx, void *templ)
+static int prvBign_gen_set_template(void *genctx, void *templ)
 {
     struct bign_gen_ctx *gctx = genctx;
     bign_key *key = templ;
@@ -187,7 +248,8 @@ static int provBign_gen_set_template(void *genctx, void *templ)
 }
 
 
-static void* provBign_key_generate(void *vctx, OSSL_CALLBACK *cb, void *cbarg) {
+static void* prvBign_key_generate(void *vctx, OSSL_CALLBACK *cb, void *cbarg) 
+{
     bign_gen_ctx *gctx = (bign_gen_ctx *)vctx;
     bign_key* key;
 
@@ -236,7 +298,7 @@ static void* provBign_key_generate(void *vctx, OSSL_CALLBACK *cb, void *cbarg) {
     return key;
 }
 
-static void provBign_gen_cleanup(void *genctx)
+static void prvBign_gen_cleanup(void *genctx)
 {
     struct bign_gen_ctx *gctx = genctx;
     if (gctx)
@@ -249,20 +311,24 @@ static void provBign_gen_cleanup(void *genctx)
 *******************************************************************************
 */
 
-const OSSL_DISPATCH bign_key_functions[] = {
-    { OSSL_FUNC_KEYMGMT_NEW, (void (*)(void))provBign_key_newctx },
-    { OSSL_FUNC_KEYMGMT_FREE, (void (*)(void))provBign_key_freectx },
-    { OSSL_FUNC_KEYMGMT_HAS, (void (*)(void))provBign_key_has },
-    { OSSL_FUNC_KEYMGMT_LOAD, (void (*)(void))provBign_key_load },
-    { OSSL_FUNC_KEYMGMT_GEN_INIT, (void (*)(void))provBign_gen_init },
+const OSSL_DISPATCH bign_key_functions[] = 
+{
+    { OSSL_FUNC_KEYMGMT_NEW, (void (*)(void))prvBign_key_newctx },
+    { OSSL_FUNC_KEYMGMT_FREE, (void (*)(void))prvBign_key_freectx },
+    { OSSL_FUNC_KEYMGMT_HAS, (void (*)(void))prvBign_key_has },
+    { OSSL_FUNC_KEYMGMT_LOAD, (void (*)(void))prvBign_key_load },
+    { OSSL_FUNC_KEYMGMT_GET_PARAMS, (void (*)(void))prvBign_key_get_params },
+    { OSSL_FUNC_KEYMGMT_GETTABLE_PARAMS, 
+        (void (*)(void))prvBign_key_gettable_params },
+    { OSSL_FUNC_KEYMGMT_GEN_INIT, (void (*)(void))prvBign_gen_init },
     { OSSL_FUNC_KEYMGMT_GEN_SET_TEMPLATE, 
-        (void (*)(void))provBign_gen_set_template },
+        (void (*)(void))prvBign_gen_set_template },
     { OSSL_FUNC_KEYMGMT_GEN_SET_PARAMS,
-      (void (*)(void))provBign_gen_set_params },
+      (void (*)(void))prvBign_gen_set_params },
     { OSSL_FUNC_KEYMGMT_GEN_SETTABLE_PARAMS,
-      (void (*)(void))provBign_gen_settable_params },
-    { OSSL_FUNC_KEYMGMT_GEN, (void (*)(void))provBign_key_generate },
-    { OSSL_FUNC_KEYMGMT_GEN_CLEANUP, (void (*)(void))provBign_gen_cleanup },
+      (void (*)(void))prvBign_gen_settable_params },
+    { OSSL_FUNC_KEYMGMT_GEN, (void (*)(void))prvBign_key_generate },
+    { OSSL_FUNC_KEYMGMT_GEN_CLEANUP, (void (*)(void))prvBign_gen_cleanup },
     { 0, NULL }
 };
 

@@ -4,7 +4,7 @@
 \project bee2prv [Provider for bee2 usage in OpenSSL]
 \brief Definitions and interfaces for Bee2prv provider
 \created 2025.07.02
-\version 2025.08.08
+\version 2025.08.13
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -166,8 +166,8 @@ extern const OSSL_DISPATCH prvBeltPBKDF_functions[];
 
     openssl dgst\
         -sign privkey.pem\
-        -pkeyopt sig:deterministic\
-		-pkeyopt hash:sha256\
+        -sigopt sig:deterministic\
+		-belt-hash\
         file_to_sign
 \endcode
 
@@ -217,6 +217,8 @@ extern const OSSL_DISPATCH bign_key_encoder_functions[];
 extern const OSSL_DISPATCH bign_key_decoder_functions[];
 
 extern const OSSL_DISPATCH bign_signature_functions[];
+
+const char* bign_default_md(int l);
 
 // Функции кодирования/декодирования ASN.1
 int evpBign_params2nid(const bign_params* params);
