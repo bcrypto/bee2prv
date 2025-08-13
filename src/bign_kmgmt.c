@@ -145,7 +145,7 @@ static int prvBign_key_get_params(void *keydata, OSSL_PARAM params[])
         && !OSSL_PARAM_set_utf8_string(p, bign_default_md(l)))
         return 0;     
     if ((p = OSSL_PARAM_locate(params, "max-size")) != NULL
-        && !OSSL_PARAM_set_int(p, l * 3))
+        && !OSSL_PARAM_set_int(p, l / 8 * 3))
         return 0;
     if ((p = OSSL_PARAM_locate(params, "bits")) != NULL
         && !OSSL_PARAM_set_int(p, l * 2))

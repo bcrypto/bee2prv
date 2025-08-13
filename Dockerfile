@@ -180,3 +180,9 @@ RUN openssl enc -d -belt-ctr256 -provider bee2prv -in text.bin \
     -K 00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF
 
 RUN cat text.txt
+
+RUN openssl dgst -belt-hash -sign privkey_plain.pem \
+    -keyform PEM -sigopt sig:deterministic -out text.sig text.txt
+
+RUN openssl dgst -belt-hash -verify privkey_plain.pem \
+    -keyform PEM -signature text.sig text.txt
