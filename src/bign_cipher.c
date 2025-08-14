@@ -14,12 +14,123 @@
 
 #if OPENSSL_VERSION_MAJOR >= 3
 
+#include <openssl/err.h>
+#include <openssl/proverr.h>
 #include <openssl/core_object.h>
 #include <openssl/params.h>
 
+#include "bee2/core/blob.h"
+#include "bee2/core/mem.h"
+#include "bee2/core/rng.h"
+#include "bee2/core/util.h"
+
 #include "bee2prv/bee2prv.h"
 
+typedef struct bign_asym_ctx
+{
+    bign_key* key;      /*< ключ */
+} bign_asym_ctx;
+
+
+static void prvBign_freectx(void *vctx)
+{
+    bign_asym_ctx *dctx = (bign_asym_ctx *)vctx;
+    if (dctx)
+    {
+        ASSERT(memIsValid(dctx, sizeof(bign_asym_ctx)));
+        blobClose(dctx->key);
+        blobClose(dctx);
+    }
+}
+
+static void *prvBign_newctx(void *provctx)
+{
+    // создать контекст
+	bign_asym_ctx *dctx = (bign_asym_ctx*)blobCreate(sizeof(bign_asym_ctx));
+    if (!dctx)
+        return 0;
+    // инициализировать поля
+    memSetZero(dctx, sizeof(bign_asym_ctx));
+    return dctx;
+}
+
+static int prvBign_init(void *vctx, void *key, const OSSL_PARAM params[])
+{
+    bign_asym_ctx *ctx = (bign_asym_ctx *) vctx;
+    if (!ctx)
+        return 0;
+
+    if (key == NULL && ctx->key == NULL)
+    {
+        ERR_raise(ERR_LIB_PROV, PROV_R_NO_KEY_SET);
+        return 0;
+    }
+
+    if (key != NULL)
+    {
+        blobClose(ctx->key);
+		// копируем ключ, т.к. в наших объектах нет подсчета ссылок
+        ctx->key = blobCopy(0, key);
+    }
+
+    //if (!prvBign_set_ctx_params(ctx, params))
+    //    return 0;
+    return 1;
+}
+
+static int prvBign_encrypt(
+    void *vctx, unsigned char *out, size_t *outlen, size_t outsize,
+    const unsigned char *in, size_t inlen
+) {
+    bign_asym_ctx *ctx = (bign_asym_ctx *) vctx;
+    bign_key* key;
+	// разобрать указатели
+    if (!ctx)
+        return 0;
+	key = ctx->key;
+	ASSERT(memIsValid(key, sizeof(bign_key)));
+	// контроль входных данных и генератора
+	if (inlen < 16 || !outlen || !rngIsValid())
+		return 0;
+	// установить длину выходных данных
+	*outlen = inlen + 16 + key->params->l / 4;
+	if (!out) 
+		return 1;
+	// зашифровать (установить защиту)
+	return bignKeyWrap(out, key->params, in, inlen, 0, key->pubkey, 
+		rngStepR, 0) == ERR_OK;
+}
+
+static int prvBign_decrypt(
+    void *vctx, unsigned char *out, size_t *outlen, size_t outsize,
+    const unsigned char *in, size_t inlen
+) {
+    bign_asym_ctx *ctx = (bign_asym_ctx *) vctx;
+    bign_key* key;
+	// разобрать указатели
+    if (!ctx)
+        return 0;
+	key = ctx->key;
+	ASSERT(memIsValid(key, sizeof(bign_key)));
+	// контроль входных данных
+	if (inlen < 16 + 16 + key->params->l / 4 || !outlen)
+		return 0;
+	// установить длину выходных данных
+	*outlen = inlen - 16 - key->params->l / 4;
+	if (!out)
+		return 1;
+	// расшифровать (снять защиту)
+	return bignKeyUnwrap(out, key->params, in, inlen, 0, 
+		key->privkey) == ERR_OK;
+}
+
 const OSSL_DISPATCH bign_cipher_functions[] = {
+    { OSSL_FUNC_ASYM_CIPHER_NEWCTX, (void (*)(void))prvBign_newctx },
+    { OSSL_FUNC_ASYM_CIPHER_FREECTX, (void (*)(void))prvBign_freectx },
+    { OSSL_FUNC_ASYM_CIPHER_ENCRYPT_INIT, (void (*)(void))prvBign_init},
+    { OSSL_FUNC_ASYM_CIPHER_ENCRYPT, (void (*)(void))prvBign_encrypt },
+    { OSSL_FUNC_ASYM_CIPHER_DECRYPT_INIT, (void (*)(void))prvBign_init},
+    { OSSL_FUNC_ASYM_CIPHER_DECRYPT, (void (*)(void))prvBign_decrypt },
     { 0, NULL }
 };
 

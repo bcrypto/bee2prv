@@ -186,3 +186,15 @@ RUN openssl dgst -belt-hash -sign privkey_plain.pem \
 
 RUN openssl dgst -belt-hash -verify privkey_plain.pem \
     -keyform PEM -signature text.sig text.txt
+
+RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -sign -in text.txt \
+    -inkey privkey_plain.pem -digest belt-hash -out sig2.txt
+
+RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -verify -in text.txt \
+    -inkey privkey_plain.pem -digest belt-hash -sigfile sig2.txt
+
+RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -encrypt -in text.txt \
+    -inkey privkey_plain.pem  -out text.bign
+
+RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -decrypt -in text.bign \
+    -inkey privkey_plain.pem  -out text.lst 
