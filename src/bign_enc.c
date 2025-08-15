@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Bign key encoders for Bee2prv provider
 \created 2025.07.31
-\version 2025.08.07
+\version 2025.08.15
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -174,7 +174,7 @@ static int bign_key_encoder_encode(
     octet* privkey = 0;
     octet* pk = 0;
 	char buf[PARAM_BUF_SIZE];
-	size_t len = PARAM_BUF_SIZE;
+	size_t len = 0;
 	size_t written = 0;
     char* walker = buf;
     PKCS8_PRIV_KEY_INFO* p8 = NULL;
@@ -194,12 +194,8 @@ static int bign_key_encoder_encode(
             goto err;
         if(!bign_priv_encode(p8, pkey))
             goto err;
-        strCopy(buf, "-----BEGIN PRIVATE KEY-----\n");
-        walker = buf + strlen(buf);
+        pk = (octet*) buf;
         len = i2d_PKCS8_PRIV_KEY_INFO(p8, &pk);
-        b64From(walker, pk, len);
-        walker = buf + strlen(buf);
-        strCopy(walker, "\n-----END PRIVATE KEY-----\n");
     } 
     else if (selection & OSSL_KEYMGMT_SELECT_PUBLIC_KEY) 
     {
@@ -208,12 +204,8 @@ static int bign_key_encoder_encode(
             goto err;
         if(!bign_pub_encode(pubkey, pkey))
             goto err;
-        strCopy(buf, "-----BEGIN PUBLIC KEY-----\n");
-        walker = buf + strlen(buf);
-        len = i2d_X509_PUBKEY(pubkey, &pk);
-        b64From(walker, pk, len);
-        walker = buf + strlen(buf);
-        strCopy(walker, "\n-----END PUBLIC KEY-----\n");        
+        pk = (octet*) buf;
+        len = i2d_X509_PUBKEY(pubkey, &pk);    
     }  
     else if (selection & OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS) 
     {
@@ -228,9 +220,10 @@ static int bign_key_encoder_encode(
         walker = buf + strlen(buf);
         strCopy(walker, "\n-----END bign PARAMETERS-----\n");
         OPENSSL_free(out);
+		len = strlen(buf);
     }
 
-	if(!ctx->prv->core_func.c_bio_write_ex(out, buf, strlen(buf), &written))
+	if(!ctx->prv->core_func.c_bio_write_ex(out, buf, len, &written))
 		return 0;
     ret = 1;
     return 1;

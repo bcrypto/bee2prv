@@ -200,5 +200,9 @@ RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -decrypt -in text.bign \
     -inkey privkey_plain.pem  -out text.lst 
 
 RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -sign -in text.txt \
-    -inkey privkey_plain.pem -digest belt-hash -out sig2.txt\
+    -inkey privkey_plain.pem -digest belt-hash -out sig2.txt \
     -pkeyopt sig:deterministic 
+
+RUN OPENSSL_CONF=openssl.cnf openssl req -x509 \
+    -subj "/CN=www.example.org/O=BCrypto/C=BY" \
+		 -new -key privkey_plain.pem -nodes -out bign.cert
