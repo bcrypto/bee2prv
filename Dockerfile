@@ -1,25 +1,17 @@
-FROM ubuntu:noble-20250619
+FROM openssl:debug
 
 RUN apt-get clean 
 RUN apt-get update
-RUN DEBIAN_FRONTEND=noninteractive apt-get install cmake python3 -y -q
+RUN DEBIAN_FRONTEND=noninteractive apt-get install cmake pkg-config -y -q
 
 
-RUN apt-get install -y -q \
-	build-essential \
-	git \
-	libssl-dev \
-	pkg-config \
-	ed
+COPY . /usr/src/bee
 
-COPY . /usr/src
-
-WORKDIR '/usr/src'
-RUN git submodule update --init
+WORKDIR '/usr/src/bee'
 RUN mkdir -p ./_build
 
-WORKDIR '/usr/src/_build'
-RUN cmake ..
+WORKDIR '/usr/src/bee/_build'
+RUN cmake -DCMAKE_BUILD_TYPE=Debug ..
 RUN make
 RUN make install
 
@@ -27,45 +19,26 @@ RUN openssl version
 RUN openssl version -d
 
 
-RUN sed -i -e '/^.default_sect.$/a activate = 1' /usr/lib/ssl/openssl.cnf
+RUN sed -i -e '/^.default_sect.$/a activate = 1' /usr/local/ssl/openssl.cnf
 
-RUN sed -i -e '/^.provider_sect.$/a bee2prv = bee2prv_section' /usr/lib/ssl/openssl.cnf
+RUN sed -i -e '/^.provider_sect.$/a bee2prv = bee2prv_section' /usr/local/ssl/openssl.cnf
 
 RUN sed -i -e '0,/[#]\{5,\}/s/[#]\{5,\}/[bee2prv_section] \n\
 identity = bee2prv \n\
 module = \/usr\/local\/lib\/libbee2prv.so \n\
 activate = 1 \n\
-\n\#########################/g' /usr/lib/ssl/openssl.cnf
+\n\#########################/g' /usr/local/ssl/openssl.cnf
 
-#RUN cat /usr/lib/ssl/openssl.cnf
+#RUN cat /usr/local/ssl/openssl.cnf
 
 RUN openssl list -providers
 
 RUN echo -n "hello world" | openssl dgst -provider bee2prv -belt-hash
 
-RUN openssl kdf -keylen 32 -kdfopt digest:belt-hash -kdfopt pass:password \
-    -kdfopt salt:00112233445566778899AABBCCDDEEFF -kdfopt iter:10000 PBKDF2
-
-RUN openssl kdf -keylen 32 -kdfopt iter:2 -kdfopt pass:password\
-    -kdfopt salt:00112233445566778899AABBCCDDEEFF -provider bee2prv belt-pbkdf
-
-RUN openssl kdf -keylen 32 -kdfopt iter:2 -kdfopt pass:password\
-    -kdfopt salt:00112233445566778899AABBCCDD -provider bee2prv belt-pbkdf
-
- RUN openssl kdf -keylen 32 -kdfopt digest:bash256 -kdfopt pass:password \
-    -kdfopt salt:00112233445566778899AABBCCDDEEFF -kdfopt iter:10000 PBKDF2
-
 RUN	openssl genpkey -provider bee2prv -genparam \
-    -algorithm bign -out params256 -pkeyopt params:bign-curve256v1 \
-    -pkeyopt enc_params:specified -pkeyopt enc_params:cofactor 
+    -algorithm bign -out params256 -pkeyopt params:bign-curve256v1 
 
 RUN cat params256
-
-RUN	openssl genpkey -provider bee2prv -genparam \
-    -algorithm bign -out params256-named \
-    -pkeyopt params:bign-curve256v1 
-
-RUN cat params256-named
 
 RUN	openssl genpkey -provider bee2prv -genparam \
     -algorithm bign -out params512 \
@@ -79,15 +52,10 @@ RUN	openssl genpkey -provider bee2prv -genparam \
 
 RUN cat params384-named
 
-RUN openssl genpkey -provider bee2prv \
+RUN OPENSSL_TRACE=ENCODER openssl genpkey -provider bee2prv \
     -paramfile params256 -out privkey_plain.pem
 
 RUN cat privkey_plain.pem
-
-RUN openssl genpkey -provider bee2prv \
-    -paramfile params256-named -out privkey_plain2.pem
-
-RUN cat privkey_plain2.pem
 
 RUN openssl pkey -provider bee2prv -in privkey_plain.pem -pubout \
     -out public_key.pem 

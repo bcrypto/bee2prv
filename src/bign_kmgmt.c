@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Bign key management for Bee2prv provider
 \created 2025.07.31
-\version 2025.08.13
+\version 2025.08.18
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -13,14 +13,18 @@
 #include <openssl/opensslv.h>
 
 #if OPENSSL_VERSION_MAJOR >= 3
+
+#include <stdio.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/params.h>
+
 #include "bee2/core/blob.h"
 #include "bee2/core/mem.h"
 #include "bee2/core/rng.h"
 #include "bee2/core/str.h"
 #include "bee2/core/util.h"
+
 #include "bee2prv/bee2prv.h"
 
 /*
@@ -74,6 +78,7 @@ static int prvBign_key_has(const void *keydata, int selection)
 {
     const bign_key *key = keydata;
     int ok = 1;
+    printf("prvBign_key_has start\n");
     if (key == NULL)
         return 0;
     if ((selection & BIGN_POSSIBLE_SELECTIONS) == 0)
@@ -91,6 +96,7 @@ static int prvBign_key_has(const void *keydata, int selection)
 static void *prvBign_key_newctx(void *provctx) 
 {
     bign_key *ctx = blobCreate(sizeof(bign_key));
+    printf("prvBign_key_newctx start\n");
     if (ctx == NULL) 
         return NULL;
     memSetZero(ctx, sizeof(bign_key));
@@ -98,12 +104,14 @@ static void *prvBign_key_newctx(void *provctx)
 }
 
 static void prvBign_key_freectx(void *vctx) {
+    printf("prvBign_key_freectx start\n");
     blobClose(vctx);
 }
 
  void *prvBign_key_load(const void *reference, size_t size) 
  {
     bign_key *ctx;
+    printf("prvBign_key_load start\n");
 
     if (size == sizeof(bign_key)) 
     {
@@ -129,6 +137,7 @@ static const OSSL_PARAM *prvBign_key_gettable_params(void *provctx)
         OSSL_PARAM_utf8_string("default-digest", NULL, 0),
         OSSL_PARAM_END
     };
+    printf("prvBign_key_gettable_params start\n");
     return params;
 }  
 
@@ -137,6 +146,7 @@ static int prvBign_key_get_params(void *keydata, OSSL_PARAM params[])
     bign_key *key = (bign_key *)keydata;
     OSSL_PARAM *p;
     int l;
+    printf("prvBign_key_get_params start\n");
     if (!key)
         return 1;
     l = key->params->l;
@@ -169,6 +179,7 @@ static void *prvBign_gen_init(
     void *provctx, int selection,const OSSL_PARAM params[]
 ) {
     struct bign_gen_ctx *gctx = NULL;
+    printf("prvBign_gen_init start\n");
 
     if ((selection & BIGN_POSSIBLE_SELECTIONS) == 0)
         return NULL;
@@ -188,6 +199,7 @@ static int prvBign_gen_set_params(void *genctx, const OSSL_PARAM params[])
     const OSSL_PARAM *p;
     char curve[16];
     int nid;
+    printf("prvBign_gen_set_params start\n");
 
     if (gctx == NULL)
         return 0;
@@ -232,6 +244,7 @@ static const OSSL_PARAM *prvBign_gen_settable_params(
         OSSL_PARAM_utf8_string("enc_params", NULL, 0),                                                
         OSSL_PARAM_END
     };
+    printf("prvBign_gen_settable_params start\n");
     return settable;
 }
 
@@ -239,6 +252,7 @@ static int prvBign_gen_set_template(void *genctx, void *templ)
 {
     struct bign_gen_ctx *gctx = genctx;
     bign_key *key = templ;
+    printf("prvBign_gen_set_template start\n");
 
     if (gctx == NULL || key == NULL)
         return 0;
@@ -252,6 +266,7 @@ static void* prvBign_key_generate(void *vctx, OSSL_CALLBACK *cb, void *cbarg)
 {
     bign_gen_ctx *gctx = (bign_gen_ctx *)vctx;
     bign_key* key;
+    printf("prvBign_key_generate start\n");
 
 	// разобрать указатели
 	ASSERT(memIsValid(gctx, sizeof(bign_gen_ctx)));
@@ -301,6 +316,7 @@ static void* prvBign_key_generate(void *vctx, OSSL_CALLBACK *cb, void *cbarg)
 static void prvBign_gen_cleanup(void *genctx)
 {
     struct bign_gen_ctx *gctx = genctx;
+    printf("prvBign_gen_cleanup start\n");
     if (gctx)
         blobClose(gctx);
 }
