@@ -217,6 +217,7 @@ static int bign_key_encoder_der_encode(
 	size_t len = 0;
 	size_t written = 0;
 	int ret = 0;
+	printf("static int bign_key_encoder_der_encode start\n");
 	if (out == NULL) {
         return 0;
     }
@@ -226,6 +227,7 @@ static int bign_key_encoder_der_encode(
 		&& ctx->prv->core_func.c_bio_write_ex(out, der, len, &written))
 		ret = 1;
 	blobClose(der);
+	printf("static int bign_key_encoder_der_encode finish %d\n", ret);
     return ret;
 }
 

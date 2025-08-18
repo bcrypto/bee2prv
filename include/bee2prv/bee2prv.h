@@ -243,6 +243,7 @@ int cipher_get_params(
 	size_t keylen, size_t blksize, size_t ivlen
 );
 const OSSL_PARAM* cipher_gettable_ctx_params(void *ctx, void *provctx); 
+void print_params(const OSSL_PARAM params[]);
 
 #define BELT_CIPHER_FUNC(mode) \
 extern const OSSL_DISPATCH prvBelt ## mode ##128_functions[];\

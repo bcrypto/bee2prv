@@ -128,6 +128,7 @@ static int prvBign_signverify_init(
     void *vctx, void *key, const OSSL_PARAM params[]
 ) {
     bign_pkey_ctx *ctx = (bign_pkey_ctx *) vctx;
+    printf("prvBign_signverify_init start\n");
     if (!ctx)
         return 0;
 
@@ -146,6 +147,7 @@ static int prvBign_signverify_init(
 
     if (!prvBign_set_ctx_params(ctx, params))
         return 0;
+    printf("prvBign_signverify_init finish 1\n");
     return 1;
 }
 
@@ -158,6 +160,7 @@ static int prvBign_sign(void *vctx, octet *sig, size_t *siglen,
     octet *der;
     size_t der_len;
     int ret;
+    printf("prvBign_sign start\n");
     // разобрать указатели
     ASSERT(memIsValid(dctx, sizeof(bign_pkey_ctx)));
     ASSERT(dctx->key);
@@ -197,6 +200,7 @@ static int prvBign_sign(void *vctx, octet *sig, size_t *siglen,
                        key->privkey, rngStepR, 0) == ERR_OK;
     // завершить
     blobClose(der);
+    printf("prvBign_sign finish %d\n", ret);
     return ret;
 }
 
@@ -248,6 +252,7 @@ static int prvBign_digest_signverify_init(
 ) {
     bign_pkey_ctx *dctx = (bign_pkey_ctx *)vctx;
     int md_size;
+    printf("prvBign_digest_signverify_init start\n");
     if (!prvBign_signverify_init(vctx, key, params))
         return 0;
 
@@ -274,6 +279,7 @@ static int prvBign_digest_signverify_init(
 
     if (!EVP_DigestInit_ex2(dctx->mdctx, dctx->md, params))
         goto error;
+    printf("prvBign_digest_signverify_init finish 1\n");
     return 1;
 error:
     if (dctx->mdctx != NULL)

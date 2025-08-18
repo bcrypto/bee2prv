@@ -147,6 +147,7 @@ static int prvBign_key_get_params(void *keydata, OSSL_PARAM params[])
     OSSL_PARAM *p;
     int l;
     printf("prvBign_key_get_params start\n");
+    print_params(params);
     if (!key)
         return 1;
     l = key->params->l;
