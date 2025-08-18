@@ -4,7 +4,7 @@
 \project bee2prv [Provider for bee2 usage in OpenSSL]
 \brief Definitions and interfaces for Bee2prv provider
 \created 2025.07.02
-\version 2025.08.13
+\version 2025.08.18
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -213,7 +213,8 @@ typedef struct bign_key
 
 extern const OSSL_DISPATCH bign_key_functions[];
 
-extern const OSSL_DISPATCH bign_key_encoder_functions[];
+extern const OSSL_DISPATCH bign_key_encoder_pem_functions[];
+extern const OSSL_DISPATCH bign_key_encoder_der_functions[];
 
 extern const OSSL_DISPATCH bign_key_decoder_functions[];
 

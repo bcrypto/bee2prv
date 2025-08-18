@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief Registration of Bee2prv provider in OpenSSL
 \created 2025.07.02
-\version 2025.08.15
+\version 2025.08.18
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -174,11 +174,15 @@ static const OSSL_ALGORITHM bee2_provider_keymgmt[] = {
 /* Кодеры ключей и параметров bign */
 static const OSSL_ALGORITHM bee2_provider_encoders[] = {
     { "bign", "provider=bee2prv,output=PEM,structure=type-specific", 
-        bign_key_encoder_functions, "Encoder for BIGN domain parameters" },
+        bign_key_encoder_pem_functions, "Encoder for BIGN domain parameters" },
+    { "bign", "provider=bee2prv,output=PEM,structure=PrivateKeyInfo", 
+        bign_key_encoder_pem_functions, "Encoder for BIGN private key" },
+    { "bign", "provider=bee2prv,output=PEM,structure=SubjectPublicKeyInfo", 
+        bign_key_encoder_pem_functions, "Encoder for BIGN public key" },
     { "bign", "provider=bee2prv,output=DER,structure=PrivateKeyInfo", 
-        bign_key_encoder_functions, "Encoder for BIGN private key" },
+        bign_key_encoder_der_functions, "Encoder for BIGN private key" },
     { "bign", "provider=bee2prv,output=DER,structure=SubjectPublicKeyInfo", 
-        bign_key_encoder_functions, "Encoder for BIGN public key" },
+        bign_key_encoder_der_functions, "Encoder for BIGN public key" },
     { NULL, NULL, NULL, NULL }
 };
 
