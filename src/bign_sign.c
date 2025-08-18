@@ -157,8 +157,8 @@ static int prvBign_signverify_init(
     void *vctx, void *key, const OSSL_PARAM params[]
 ) {
     bign_pkey_ctx *ctx = (bign_pkey_ctx *) vctx;
-    printf("prvBign_signverify_init start\n");
     size_t l;
+    printf("prvBign_signverify_init start\n");
     if (!ctx)
         return 0;
 
@@ -179,7 +179,9 @@ static int prvBign_signverify_init(
         return 0;
     printf("prvBign_signverify_init finish 1\n");
     l = ctx->key->params->l;
+    printf("prvBign_signverify_init finish %s\n", bign_alg_id(l));
     ctx->aid_len = derOIDEnc(ctx->aid_buf, bign_alg_id(l));
+    printf("prvBign_signverify_init oid %zu\n", ctx->aid_len);
     return 1;
 }
 
