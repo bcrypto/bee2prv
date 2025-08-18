@@ -49,6 +49,9 @@ static void core_func_dispatch(core_func_table* func, const OSSL_DISPATCH *fns)
         case OSSL_FUNC_CORE_OBJ_CREATE:
             func->c_core_obj_create = OSSL_FUNC_core_obj_create(fns);
             break;
+        case OSSL_FUNC_CORE_OBJ_ADD_SIGID:
+            func->c_core_obj_add_sigid_fn = OSSL_FUNC_core_obj_add_sigid(fns);
+            break;
         }
     }
 }
@@ -56,6 +59,12 @@ static void core_func_dispatch(core_func_table* func, const OSSL_DISPATCH *fns)
 #define OBJ_REG(name)\
 	if (NID_##name == NID_undef) \
 		prv->core_func.c_core_obj_create(core, OID_##name, SN_##name, LN_##name);
+
+#define SIG_REG(sig, hash, hashname)\
+    OBJ_REG(sig ##_with_## hash); \
+    prv->core_func.c_core_obj_add_sigid_fn( \
+        core, OID_## sig ##_with_## hash, hashname, "bign");
+
 
 
 static void register_objects(void *provctx, const OSSL_CORE_HANDLE *core)
@@ -66,6 +75,9 @@ static void register_objects(void *provctx, const OSSL_CORE_HANDLE *core)
     OBJ_REG(bign_curve384v1);
     OBJ_REG(bign_curve512v1);
     OBJ_REG(bign_primefield);
+    SIG_REG(bign, hbelt, "belt-hash");
+    SIG_REG(bign, bash384, "bash384");
+    SIG_REG(bign, bash512, "bash512");
 }
 
 /* Инициализация провайдера */

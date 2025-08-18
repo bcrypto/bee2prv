@@ -37,6 +37,7 @@ typedef struct
     OSSL_FUNC_BIO_read_ex_fn *c_bio_read_ex;
     OSSL_FUNC_BIO_write_ex_fn *c_bio_write_ex;
     OSSL_FUNC_core_obj_create_fn *c_core_obj_create;
+    OSSL_FUNC_core_obj_add_sigid_fn *c_core_obj_add_sigid_fn;
 } core_func_table;
 
 /* Контекст провайдера */
