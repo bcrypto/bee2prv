@@ -35,3 +35,28 @@ const char LN_bign_curve512v1[] = "bign-curve512v1";
 const char OID_bign_primefield[] = "1.2.112.0.2.0.34.101.45.4.1";
 const char SN_bign_primefield[] = "bign-primefield";
 const char LN_bign_primefield[] = "bign-primefield";
+
+/* bign algorithms */
+const char OID_bign_with_hspec[] = "1.2.112.0.2.0.34.101.45.11";
+const char SN_bign_with_hspec[] = "bign-with-hspec";
+const char LN_bign_with_hspec[] = "bign-with-hspec";
+
+const char OID_bign_with_hbelt[] = "1.2.112.0.2.0.34.101.45.12";
+const char SN_bign_with_hbelt[] = "bign-with-hbelt";
+const char LN_bign_with_hbelt[] = "bign-with-hbelt";
+
+const char OID_bign_with_bash256[] = "1.2.112.0.2.0.34.101.45.13";
+const char SN_bign_with_bash256[] = "bign-with-bash256";
+const char LN_bign_with_bash256[] = "bign-with-bash256";
+
+const char OID_bign_with_bash384[] = "1.2.112.0.2.0.34.101.45.14";
+const char SN_bign_with_bash384[] = "bign-with-bash384";
+const char LN_bign_with_bash384[] = "bign-with-bash384";
+
+const char OID_bign_with_bash512[] = "1.2.112.0.2.0.34.101.45.15";
+const char SN_bign_with_bash512[] = "bign-with-bash512";
+const char LN_bign_with_bash512[] = "bign-with-bash512";
+
+const char OID_bign_keytransport[] = "1.2.112.0.2.0.34.101.45.41";
+const char SN_bign_keytransport[] = "bign-keytransport";
+const char LN_bign_keytransport[] = "bign-keytransport";

@@ -223,6 +223,7 @@ extern const OSSL_DISPATCH bign_signature_functions[];
 extern const OSSL_DISPATCH bign_cipher_functions[];
 
 const char* bign_default_md(int l);
+const char* bign_alg_id(int l);
 
 // Функции кодирования/декодирования ASN.1
 int evpBign_params2nid(const bign_params* params);

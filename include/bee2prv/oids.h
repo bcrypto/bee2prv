@@ -55,6 +55,43 @@ extern const char SN_bign_primefield[];
 extern const char LN_bign_primefield[];
 #define NID_bign_primefield OBJ_sn2nid(SN_bign_primefield)
 
+
+/* bign-with-hspec */
+extern const char OID_bign_with_hspec[];
+extern const char SN_bign_with_hspec[];
+extern const char LN_bign_with_hspec[];
+#define NID_bign_with_hspec OBJ_sn2nid(SN_bign_with_hspec)
+
+/* bign-with-hbelt */
+extern const char OID_bign_with_hbelt[];
+extern const char SN_bign_with_hbelt[];
+extern const char LN_bign_with_hbelt[];
+#define NID_bign_with_hbelt OBJ_sn2nid(SN_bign_with_hbelt)
+
+/* bign-with-bash256 */
+extern const char OID_bign_with_bash256[];
+extern const char SN_bign_with_bash256[];
+extern const char LN_bign_with_bash256[];
+#define NID_bign_with_bash256 OBJ_sn2nid(SN_bign_with_bash256)
+
+/* bign-with-bash384 */
+extern const char OID_bign_with_bash384[];
+extern const char SN_bign_with_bash384[];
+extern const char LN_bign_with_bash384[];
+#define NID_bign_with_bash384 OBJ_sn2nid(SN_bign_with_bash384)
+
+/* bign-with-bash512 */
+extern const char OID_bign_with_bash512[];
+extern const char SN_bign_with_bash512[];
+extern const char LN_bign_with_bash512[];
+#define NID_bign_with_bash512 OBJ_sn2nid(SN_bign_with_bash512)
+
+/* bign-keytransport */
+extern const char OID_bign_keytransport[];
+extern const char SN_bign_keytransport[];
+extern const char LN_bign_keytransport[];
+#define NID_bign_keytransport OBJ_sn2nid(SN_bign_keytransport)
+
 #ifdef __cplusplus
 } /* extern "C" */
 #endif
