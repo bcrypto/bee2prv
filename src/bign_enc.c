@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Bign key encoders for Bee2prv provider
 \created 2025.07.31
-\version 2025.08.15
+\version 2025.08.18
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -165,72 +165,126 @@ static int bign_key_encoder_does_selection(void *vctx, int selection)
 	return (selection & BIGN_POSSIBLE_SELECTIONS) ? 1 : 0;
 }
 
-static int bign_key_encoder_encode(
+
+static size_t bign_key_encode_der(
+    octet** out, const bign_key *pkey, int selection
+) {
+	size_t len = 0;
+    PKCS8_PRIV_KEY_INFO* p8 = NULL;
+    X509_PUBKEY* pubkey;
+
+    if (pkey == NULL || !(selection & BIGN_POSSIBLE_SELECTIONS)) 
+        return 0;
+
+    if (selection & OSSL_KEYMGMT_SELECT_PRIVATE_KEY) 
+    {
+        p8 = PKCS8_PRIV_KEY_INFO_new();
+        if (p8)
+		{
+			if (bign_priv_encode(p8, pkey)) 
+				len = i2d_PKCS8_PRIV_KEY_INFO(p8, out);
+			PKCS8_PRIV_KEY_INFO_free(p8);
+		}
+    } 
+    else if (selection & OSSL_KEYMGMT_SELECT_PUBLIC_KEY) 
+    {
+        pubkey = X509_PUBKEY_new();
+        if (pubkey) 
+		{
+			if(bign_pub_encode(pubkey, pkey))
+				len = i2d_X509_PUBKEY(pubkey, out);
+			X509_PUBKEY_free(pubkey);
+		}	
+    }  
+    else if (selection & OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS) 
+    {
+	    bool_t specified;
+	    // кодировать
+		len = evpBign_asn1_i2d_params(out, &specified, pkey);
+    }   
+    return len;
+}
+
+
+static int bign_key_encoder_der_encode(
     void *vctx, OSSL_CORE_BIO *out, const void *key, const OSSL_PARAM params[], 
     int selection, OSSL_PASSPHRASE_CALLBACK *pw_cb, void *pw_cbarg
 ) {
     const bign_key *pkey = (const bign_key *)key;
     bign_encoder_ctx *ctx = (bign_encoder_ctx *)vctx;
-    octet* privkey = 0;
-    octet* pk = 0;
-	char buf[PARAM_BUF_SIZE];
+	octet* der;
+	octet* p;
 	size_t len = 0;
 	size_t written = 0;
-    char* walker = buf;
-    PKCS8_PRIV_KEY_INFO* p8 = NULL;
-    X509_PUBKEY* pubkey;
+	int ret = 0;
+	if (out == NULL) {
+        return 0;
+    }
+	len = bign_key_encode_der(NULL, pkey, selection);
+	p = der = blobCreate(len);
+	if (len == bign_key_encode_der(&p, pkey, selection)
+		&& ctx->prv->core_func.c_bio_write_ex(out, der, len, &written))
+		ret = 1;
+	blobClose(der);
+    return ret;
+}
+
+static int bign_key_encoder_pem_encode(
+    void *vctx, OSSL_CORE_BIO *out, const void *key, const OSSL_PARAM params[], 
+    int selection, OSSL_PASSPHRASE_CALLBACK *pw_cb, void *pw_cbarg
+) {
+    const bign_key *pkey = (const bign_key *)key;
+    bign_encoder_ctx *ctx = (bign_encoder_ctx *)vctx;
+	octet* der;
+	octet* p;
+	size_t len = 0;
+	char* buf = 0;
+	size_t buf_len = 0;
+	size_t written = 0;
+	const char* header = 0;
+	const char* footer = 0;
+    char* walker = 0;
     int ret = 0;
 
-    if (pkey == NULL || !(selection & BIGN_POSSIBLE_SELECTIONS)) {
+	if (out == NULL) {
         return 0;
     }
-    if (out == NULL) {
-        return 0;
-    }
+	len = bign_key_encode_der(NULL, pkey, selection);
+	p = der = blobCreate(len);
+	if (len != bign_key_encode_der(&p, pkey, selection))
+	{
+		blobClose(der);
+		return 0;
+	}
     if (selection & OSSL_KEYMGMT_SELECT_PRIVATE_KEY) 
     {
-        p8 = PKCS8_PRIV_KEY_INFO_new();
-        if (!p8)
-            goto err;
-        if(!bign_priv_encode(p8, pkey))
-            goto err;
-        pk = (octet*) buf;
-        len = i2d_PKCS8_PRIV_KEY_INFO(p8, &pk);
+		header = "-----BEGIN PRIVATE KEY-----\n";
+		footer = "\n-----END PRIVATE KEY-----\n";
     } 
     else if (selection & OSSL_KEYMGMT_SELECT_PUBLIC_KEY) 
     {
-        pubkey = X509_PUBKEY_new();
-        if (!pubkey)
-            goto err;
-        if(!bign_pub_encode(pubkey, pkey))
-            goto err;
-        pk = (octet*) buf;
-        len = i2d_X509_PUBKEY(pubkey, &pk);    
+		header = "-----BEGIN PUBLIC KEY-----\n";
+		footer = "\n-----END PUBLIC KEY-----\n";   
     }  
     else if (selection & OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS) 
     {
-        octet* out = 0;
-	    int out_len;
-	    bool_t specified;
-	    // кодировать
-	    out_len = evpBign_asn1_i2d_params(&out, &specified, pkey);
-        strCopy(buf, "-----BEGIN bign PARAMETERS-----\n");
-        walker = buf + strlen(buf);
-        b64From(walker, out, out_len);
-        walker = buf + strlen(buf);
-        strCopy(walker, "\n-----END bign PARAMETERS-----\n");
-        OPENSSL_free(out);
-		len = strlen(buf);
-    }
+		header = "-----BEGIN bign PARAMETERS-----\n";
+		footer = "\n-----END bign PARAMETERS-----\n"; 
+	}
+	buf_len = 4 * ((len + 2) / 3) + strLen(header) + strLen(footer) + 1;
+	buf = blobCreate(buf_len);
 
-	if(!ctx->prv->core_func.c_bio_write_ex(out, buf, len, &written))
-		return 0;
-    ret = 1;
-    return 1;
-err:
- 	if (privkey)
- 		OPENSSL_free(privkey);
-    PKCS8_PRIV_KEY_INFO_free(p8);
+    strCopy(buf, header);
+    walker = buf + strlen(buf);
+    b64From(walker, der, len);
+    walker = buf + strlen(buf);
+    strCopy(walker, footer);
+	len = strlen(buf);
+	blobClose(der);
+
+	if(ctx->prv->core_func.c_bio_write_ex(out, buf, len, &written))
+		ret = 1;
+	blobClose(buf);
     return ret;
 }
 
@@ -261,12 +315,26 @@ static int bign_key_encoder_set_ctx_params(void *vctx, const OSSL_PARAM params[]
 */
 
 /* Dispatch table for the encoder functions */
-const OSSL_DISPATCH bign_key_encoder_functions[] = {
+const OSSL_DISPATCH bign_key_encoder_der_functions[] = {
     { OSSL_FUNC_ENCODER_NEWCTX, (void (*)(void))bign_key_encoder_newctx },
     { OSSL_FUNC_ENCODER_FREECTX, (void (*)(void))bign_key_encoder_freectx },
     { OSSL_FUNC_ENCODER_DOES_SELECTION, 
         (void (*)(void))bign_key_encoder_does_selection },
-    { OSSL_FUNC_ENCODER_ENCODE, (void (*)(void))bign_key_encoder_encode },
+    { OSSL_FUNC_ENCODER_ENCODE, (void (*)(void))bign_key_encoder_der_encode },
+    { OSSL_FUNC_ENCODER_SETTABLE_CTX_PARAMS, 
+        (void (*)(void))bign_key_encoder_settable_ctx_params },
+    { OSSL_FUNC_ENCODER_SET_CTX_PARAMS, 
+        (void (*)(void))bign_key_encoder_set_ctx_params },
+    { 0, NULL }
+};
+
+/* Dispatch table for the encoder functions */
+const OSSL_DISPATCH bign_key_encoder_pem_functions[] = {
+    { OSSL_FUNC_ENCODER_NEWCTX, (void (*)(void))bign_key_encoder_newctx },
+    { OSSL_FUNC_ENCODER_FREECTX, (void (*)(void))bign_key_encoder_freectx },
+    { OSSL_FUNC_ENCODER_DOES_SELECTION, 
+        (void (*)(void))bign_key_encoder_does_selection },
+    { OSSL_FUNC_ENCODER_ENCODE, (void (*)(void))bign_key_encoder_pem_encode },
     { OSSL_FUNC_ENCODER_SETTABLE_CTX_PARAMS, 
         (void (*)(void))bign_key_encoder_settable_ctx_params },
     { OSSL_FUNC_ENCODER_SET_CTX_PARAMS, 
