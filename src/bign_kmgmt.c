@@ -26,6 +26,7 @@
 #include "bee2/core/util.h"
 
 #include "bee2prv/bee2prv.h"
+#include "bee2prv/oids.h"
 
 /*
 Функция очистки ключей OSSL_FUNC_KEYMGMT_FREE является обязательной.
@@ -56,7 +57,22 @@ const char* bign_default_md(int l)
         case 192:
             return "bash386";
         case 256:
-            return  "bash512";
+            return "bash512";
+        default:
+            return NULL;
+    }
+}
+
+const char* bign_alg_id(int l) 
+{
+    switch(l) 
+    {
+        case 128:
+            return OID_bign_with_hbelt;
+        case 192:
+            return OID_bign_with_bash384;
+        case 256:
+            return OID_bign_with_bash512;
         default:
             return NULL;
     }
@@ -135,6 +151,7 @@ static const OSSL_PARAM *prvBign_key_gettable_params(void *provctx)
         OSSL_PARAM_int("security-category", NULL),
         OSSL_PARAM_int("max-size", NULL),
         OSSL_PARAM_utf8_string("default-digest", NULL, 0),
+        OSSL_PARAM_utf8_string("mandatory-digest", NULL, 0),
         OSSL_PARAM_END
     };
     printf("prvBign_key_gettable_params start\n");

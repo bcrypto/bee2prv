@@ -31,11 +31,15 @@
 
 #include "bee2prv/bee2prv.h"
 
+# define MAX_ALGORITHM_ID_SIZE  256 /* AlgorithmIdentifier DER */
+
 typedef struct bign_pkey_ctx
 {
 	const EVP_MD* md;	/*< алгоритм хэширования для ЭЦП */
     bign_key* key;      /*< ключ */
     EVP_MD_CTX *mdctx;  /*< контекст хэширования */
+    unsigned char aid_buf[MAX_ALGORITHM_ID_SIZE];
+    size_t  aid_len;
 } bign_pkey_ctx;
 
 
@@ -122,6 +126,31 @@ static int prvBign_set_ctx_params(void *vctx, const OSSL_PARAM params[])
     return 1;
 }
 
+const OSSL_PARAM *prvBign_gettable_ctx_params(void *vctx) {
+    static const OSSL_PARAM params[] = {
+        OSSL_PARAM_octet_string("algorithm-id", NULL, 0),
+        OSSL_PARAM_END
+    };
+    printf("114-bign-sign gettable_ctx_params");
+    return params;
+}
+
+static int prvBign_get_ctx_params(void *vctx, OSSL_PARAM *params)
+{
+    bign_pkey_ctx *ctx = (bign_pkey_ctx *)vctx;
+    OSSL_PARAM *p;
+    print_params(params);
+    if (ctx == NULL)
+        return 0;
+
+    p = OSSL_PARAM_locate(params, "algorithm-id");
+    if (p != NULL
+        && !OSSL_PARAM_set_octet_string(
+            p, ctx->aid_len == 0 ? NULL : ctx->aid_buf, ctx->aid_len))
+        return 0;
+    return 1;
+}
+
 /* Sign/Verify wrappers */
 
 static int prvBign_signverify_init(
@@ -129,6 +158,7 @@ static int prvBign_signverify_init(
 ) {
     bign_pkey_ctx *ctx = (bign_pkey_ctx *) vctx;
     printf("prvBign_signverify_init start\n");
+    size_t l;
     if (!ctx)
         return 0;
 
@@ -148,6 +178,8 @@ static int prvBign_signverify_init(
     if (!prvBign_set_ctx_params(ctx, params))
         return 0;
     printf("prvBign_signverify_init finish 1\n");
+    l = ctx->key->params->l;
+    ctx->aid_len = derOIDEnc(ctx->aid_buf, bign_alg_id(l));
     return 1;
 }
 
@@ -337,25 +369,29 @@ const OSSL_DISPATCH bign_signature_functions[] = {
 	{OSSL_FUNC_SIGNATURE_NEWCTX, (void (*)(void))prvBign_newctx},
     {OSSL_FUNC_SIGNATURE_FREECTX, (void (*)(void))prvBign_freectx},
     {OSSL_FUNC_SIGNATURE_SET_CTX_PARAMS,
-     (void (*)(void))prvBign_set_ctx_params},
+        (void (*)(void))prvBign_set_ctx_params},
     {OSSL_FUNC_SIGNATURE_SETTABLE_CTX_PARAMS,
-     (void (*)(void))prvBign_settable_ctx_params},
+        (void (*)(void))prvBign_settable_ctx_params},
+    { OSSL_FUNC_SIGNATURE_GET_CTX_PARAMS, 
+        (void (*)(void))prvBign_get_ctx_params },
+    { OSSL_FUNC_SIGNATURE_GETTABLE_CTX_PARAMS,
+        (void (*)(void))prvBign_gettable_ctx_params },
     {OSSL_FUNC_SIGNATURE_SIGN_INIT, (void (*)(void))prvBign_signverify_init},
     {OSSL_FUNC_SIGNATURE_VERIFY_INIT, (void (*)(void))prvBign_signverify_init},
     {OSSL_FUNC_SIGNATURE_SIGN, (void (*)(void))prvBign_sign},
     {OSSL_FUNC_SIGNATURE_VERIFY, (void (*)(void))prvBign_verify},
     {OSSL_FUNC_SIGNATURE_DIGEST_SIGN_INIT,
-     (void (*)(void))prvBign_digest_signverify_init},
+        (void (*)(void))prvBign_digest_signverify_init},
     {OSSL_FUNC_SIGNATURE_DIGEST_SIGN_UPDATE,
-     (void (*)(void))prvBign_digest_signverify_update},
+        (void (*)(void))prvBign_digest_signverify_update},
     {OSSL_FUNC_SIGNATURE_DIGEST_SIGN_FINAL,
-     (void (*)(void))prvBign_digest_sign_final},
+        (void (*)(void))prvBign_digest_sign_final},
     {OSSL_FUNC_SIGNATURE_DIGEST_VERIFY_INIT,
-     (void (*)(void))prvBign_digest_signverify_init},
+        (void (*)(void))prvBign_digest_signverify_init},
     {OSSL_FUNC_SIGNATURE_DIGEST_VERIFY_UPDATE,
-     (void (*)(void))prvBign_digest_signverify_update},
+        (void (*)(void))prvBign_digest_signverify_update},
     {OSSL_FUNC_SIGNATURE_DIGEST_VERIFY_FINAL,
-     (void (*)(void))prvBign_digest_verify_final},
+        (void (*)(void))prvBign_digest_verify_final},
     { 0, NULL }
 };
 
