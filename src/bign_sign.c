@@ -139,7 +139,7 @@ static int prvBign_get_ctx_params(void *vctx, OSSL_PARAM *params)
 {
     bign_pkey_ctx *ctx = (bign_pkey_ctx *)vctx;
     OSSL_PARAM *p;
-    print_params(params);
+    printf("114-bign-sign prvBign_get_ctx_params %d\n", ctx->aid_len);
     if (ctx == NULL)
         return 0;
 
@@ -148,6 +148,7 @@ static int prvBign_get_ctx_params(void *vctx, OSSL_PARAM *params)
         && !OSSL_PARAM_set_octet_string(
             p, ctx->aid_len == 0 ? NULL : ctx->aid_buf, ctx->aid_len))
         return 0;
+    print_params(params);
     return 1;
 }
 
