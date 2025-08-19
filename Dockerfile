@@ -175,9 +175,13 @@ RUN openssl req -new -utf8 -nameopt multiline,utf8 \
     -key privkey_plain.pem -belt-hash \
     -subj "/CN=www.example.org/O=BCrypto/C=BY" -out csr.pem
 
+RUN cat csr.pem
+
 RUN openssl req -x509 \
     -subj "/CN=www.example.org/O=BCrypto/C=BY" \
 	-new -key privkey_plain.pem -nodes -out bign.cert
 
+RUN cat bign.cert
+
 #RUN OPENSSL_CONF=openssl.cnf openssl cms -sign -in text.txt -text \
-#    -out mail.msg -signer bign.cert
+#    -out mail.msg -signer bign.cert -inkey privkey_plain.pem

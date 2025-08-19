@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Bign signature for Bee2prv provider
 \created 2025.08.08
-\version 2025.08.13
+\version 2025.08.19
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -21,6 +21,7 @@
 #include <openssl/core_dispatch.h>
 #include <openssl/obj_mac.h>
 #include <openssl/evp.h>
+#include <openssl/x509.h>
 
 #include "bee2/core/blob.h"
 #include "bee2/core/der.h"
@@ -186,6 +187,18 @@ static int prvBign_get_ctx_params(void *vctx, OSSL_PARAM *params)
 
 /* Sign/Verify wrappers */
 
+static int bign_get_aid(unsigned char* oidbuf, const char *alg_name) {
+   X509_ALGOR *algor = X509_ALGOR_new();
+   int aidlen = 0;
+   unsigned char* p = oidbuf;
+
+   X509_ALGOR_set0(algor, OBJ_txt2obj(alg_name, 0), V_ASN1_UNDEF, NULL);
+
+   aidlen = i2d_X509_ALGOR(algor, &p);
+   X509_ALGOR_free(algor);
+   return(aidlen);
+}
+
 static int prvBign_signverify_init(
     void *vctx, void *key, const OSSL_PARAM params[]
 ) {
@@ -212,9 +225,7 @@ static int prvBign_signverify_init(
         return 0;
     printf("prvBign_signverify_init finish 1\n");
     l = ctx->key->params->l;
-    printf("prvBign_signverify_init finish %s\n", bign_alg_id(l));
-    ctx->aid_len = derOIDEnc(ctx->aid_buf, bign_alg_id(l));
-    printf("prvBign_signverify_init oid %zu\n", ctx->aid_len);
+    ctx->aid_len = bign_get_aid(ctx->aid_buf, bign_alg_id(l));
     return 1;
 }
 

@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Bign key management for Bee2prv provider
 \created 2025.07.31
-\version 2025.08.18
+\version 2025.08.19
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -68,11 +68,11 @@ const char* bign_alg_id(int l)
     switch(l) 
     {
         case 128:
-            return OID_bign_with_hbelt;
+            return SN_bign_with_hbelt;
         case 192:
-            return OID_bign_with_bash384;
+            return SN_bign_with_bash384;
         case 256:
-            return OID_bign_with_bash512;
+            return SN_bign_with_bash512;
         default:
             return NULL;
     }
@@ -150,6 +150,67 @@ static void *prvBign_dup(const void *keydata_from, int selection)
     }
     return NULL;
 }
+
+static int prvBign_param_cmp(const bign_key* keya, const bign_key* keyb)
+{
+	size_t len;
+	// обработать уровень стойкости
+	if (keya->params->l != keyb->params->l ||
+		(keya->params->l != 128 && 
+			keya->params->l != 192 && 
+				keya->params->l != 256))
+		return 0;
+	len = 2 * O_OF_B(keya->params->l);
+	// сравнить параметры
+	return memEq(keya->params->p, keyb->params->p, len) &&
+		memEq(keya->params->q, keyb->params->q, len) &&
+		memEq(keya->params->a, keyb->params->a, len) &&
+		memEq(keya->params->b, keyb->params->b, len) &&
+		memEq(keya->params->yG, keyb->params->yG, len);
+}
+
+static int prvBign_match(const void *key1, const void *key2, int selection)
+{
+    const bign_key *keya = key1;
+    const bign_key *keyb = key2;
+    int ok = 1;
+
+    ok = prvBign_param_cmp(keya, keyb);
+
+    if ((selection & OSSL_KEYMGMT_SELECT_KEYPAIR) != 0) {
+        if ((selection & OSSL_KEYMGMT_SELECT_PUBLIC_KEY) != 0) {
+            ok = ok && memEq(
+                keya->pubkey, keyb->pubkey, O_OF_B(keya->params->l) * 4);
+        }
+        if ((selection & OSSL_KEYMGMT_SELECT_PRIVATE_KEY) != 0) {
+            ok = ok && memEq(
+                keya->pubkey, keyb->pubkey, O_OF_B(keya->params->l) * 4);
+        }
+    }
+    return ok;
+}
+
+static int prvBign_validate(const void *keydata, int selection, int checktype)
+{
+    const bign_key *key = keydata;
+    int ok = 1;
+
+    if ((selection & BIGN_POSSIBLE_SELECTIONS) == 0)
+        return 1;
+
+    if ((selection & OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS) != 0)
+        ok = ok && (bignParamsVal(key->params) == ERR_OK);
+
+    if ((selection & OSSL_KEYMGMT_SELECT_PUBLIC_KEY) != 0)
+        ok = ok && (bignPubkeyVal(key->params, key->pubkey) == ERR_OK);
+
+    if ((selection & OSSL_KEYMGMT_SELECT_KEYPAIR)
+        == OSSL_KEYMGMT_SELECT_KEYPAIR)
+       ok = ok && (bignKeypairVal(
+            key->params, key->privkey, key->pubkey) == ERR_OK);
+    return ok;
+}
+
 
 // Обязательные параметры. Используются при проверке подписи.
 static const OSSL_PARAM *prvBign_key_gettable_params(void *provctx) 
@@ -362,6 +423,8 @@ const OSSL_DISPATCH bign_key_functions[] =
     { OSSL_FUNC_KEYMGMT_DUP, (void (*)(void))prvBign_dup },
     { OSSL_FUNC_KEYMGMT_HAS, (void (*)(void))prvBign_key_has },
     { OSSL_FUNC_KEYMGMT_LOAD, (void (*)(void))prvBign_key_load },
+    { OSSL_FUNC_KEYMGMT_MATCH, (void (*)(void))prvBign_match },
+    { OSSL_FUNC_KEYMGMT_VALIDATE, (void (*)(void))prvBign_validate },
     { OSSL_FUNC_KEYMGMT_GET_PARAMS, (void (*)(void))prvBign_key_get_params },
     { OSSL_FUNC_KEYMGMT_GETTABLE_PARAMS, 
         (void (*)(void))prvBign_key_gettable_params },
