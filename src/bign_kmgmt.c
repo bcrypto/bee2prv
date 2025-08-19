@@ -124,6 +124,16 @@ static void prvBign_key_freectx(void *vctx) {
     blobClose(vctx);
 }
 
+static void *prvBign_dup(const void *keydata_from, int selection)
+{
+    bign_key* key = blobCopy(0, (blob_t) keydata_from);
+    if (selection & OSSL_KEYMGMT_SELECT_PRIVATE_KEY == 0)
+        memSetZero(key->privkey, sizeof(key->privkey));
+    if (selection & OSSL_KEYMGMT_SELECT_PUBLIC_KEY == 0)
+        memSetZero(key->pubkey, sizeof(key->pubkey));
+    return key;
+}
+
  void *prvBign_key_load(const void *reference, size_t size) 
  {
     bign_key *ctx;
@@ -349,6 +359,7 @@ const OSSL_DISPATCH bign_key_functions[] =
 {
     { OSSL_FUNC_KEYMGMT_NEW, (void (*)(void))prvBign_key_newctx },
     { OSSL_FUNC_KEYMGMT_FREE, (void (*)(void))prvBign_key_freectx },
+    { OSSL_FUNC_KEYMGMT_DUP, (void (*)(void))prvBign_dup },
     { OSSL_FUNC_KEYMGMT_HAS, (void (*)(void))prvBign_key_has },
     { OSSL_FUNC_KEYMGMT_LOAD, (void (*)(void))prvBign_key_load },
     { OSSL_FUNC_KEYMGMT_GET_PARAMS, (void (*)(void))prvBign_key_get_params },

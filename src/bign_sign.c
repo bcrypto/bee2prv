@@ -67,6 +67,38 @@ static void *prvBign_newctx(void *provctx, const char *propquery)
     return dctx;
 }
 
+static void *prvBign_dupctx(void *vctx)
+{
+    bign_pkey_ctx* sctx = (bign_pkey_ctx*) vctx;
+    bign_pkey_ctx* dctx = (bign_pkey_ctx*)blobCreate(sizeof(bign_pkey_ctx));
+    ASSERT(memIsValid(sctx, sizeof(bign_pkey_ctx)));
+	ASSERT(memIsValid(dctx, sizeof(bign_pkey_ctx)));
+    if (!dctx)
+        goto err;
+	// переписать поля
+    *dctx = *sctx;
+    if (sctx->mdctx != NULL) {
+        dctx->mdctx = EVP_MD_CTX_new();
+        if (dctx->mdctx == NULL
+            || !EVP_MD_CTX_copy_ex(dctx->mdctx, sctx->mdctx))
+            goto err;
+    }
+    if (sctx->key)
+	{
+		dctx->key = blobCopy(0, sctx->key);
+		if (!dctx->key)
+			goto err;
+	}
+	else
+		dctx->key = 0;
+    return dctx;
+ err:
+    if (dctx->mdctx)
+        EVP_MD_CTX_free(dctx->mdctx);
+    blobClose(dctx);
+    return NULL;
+}
+
 /* Обработка параметров */
 
 void print_params(const OSSL_PARAM params[])
@@ -371,6 +403,7 @@ int prvBign_digest_verify_final(
 const OSSL_DISPATCH bign_signature_functions[] = {
 	{OSSL_FUNC_SIGNATURE_NEWCTX, (void (*)(void))prvBign_newctx},
     {OSSL_FUNC_SIGNATURE_FREECTX, (void (*)(void))prvBign_freectx},
+    {OSSL_FUNC_SIGNATURE_DUPCTX, (void (*)(void))prvBign_dupctx}, 
     {OSSL_FUNC_SIGNATURE_SET_CTX_PARAMS,
         (void (*)(void))prvBign_set_ctx_params},
     {OSSL_FUNC_SIGNATURE_SETTABLE_CTX_PARAMS,
