@@ -67,11 +67,11 @@ const char* bign_alg_id(int l)
     switch(l) 
     {
         case 128:
-            return OID_bign_with_hbelt;
+            return SN_bign_with_hbelt;
         case 192:
-            return OID_bign_with_bash384;
+            return SN_bign_with_bash384;
         case 256:
-            return OID_bign_with_bash512;
+            return SN_bign_with_bash512;
         default:
             return NULL;
     }

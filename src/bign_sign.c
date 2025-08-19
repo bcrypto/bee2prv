@@ -21,6 +21,7 @@
 #include <openssl/core_dispatch.h>
 #include <openssl/obj_mac.h>
 #include <openssl/evp.h>
+#include <openssl/x509.h>
 
 #include "bee2/core/blob.h"
 #include "bee2/core/der.h"
@@ -171,7 +172,6 @@ static int prvBign_get_ctx_params(void *vctx, OSSL_PARAM *params)
 {
     bign_pkey_ctx *ctx = (bign_pkey_ctx *)vctx;
     OSSL_PARAM *p;
-    print_params(params);
     if (ctx == NULL)
         return 0;
 
@@ -184,6 +184,18 @@ static int prvBign_get_ctx_params(void *vctx, OSSL_PARAM *params)
 }
 
 /* Sign/Verify wrappers */
+
+static int bign_get_aid(unsigned char* oidbuf, const char *alg_name) {
+   X509_ALGOR *algor = X509_ALGOR_new();
+   int aidlen = 0;
+   unsigned char* p = oidbuf;
+
+   X509_ALGOR_set0(algor, OBJ_txt2obj(alg_name, 0), V_ASN1_UNDEF, NULL);
+
+   aidlen = i2d_X509_ALGOR(algor, &p);
+   X509_ALGOR_free(algor);
+   return(aidlen);
+}
 
 static int prvBign_signverify_init(
     void *vctx, void *key, const OSSL_PARAM params[]
@@ -209,7 +221,7 @@ static int prvBign_signverify_init(
     if (!prvBign_set_ctx_params(ctx, params))
         return 0;
     l = ctx->key->params->l;
-    ctx->aid_len = derOIDEnc(ctx->aid_buf, bign_alg_id(l));
+    ctx->aid_len = bign_get_aid(ctx->aid_buf, bign_alg_id(l));
     return 1;
 }
 
