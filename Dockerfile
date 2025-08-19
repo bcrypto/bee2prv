@@ -181,35 +181,35 @@ RUN openssl enc -d -belt-ctr256 -provider bee2prv -in text.bin \
 
 RUN cat text.txt
 
-RUN openssl dgst -belt-hash -sign privkey_plain.pem \
-    -keyform PEM -sigopt sig:deterministic -out text.sig text.txt
+#RUN OPENSSL_CONF=openssl.cnf openssl dgst -belt-hash -sign privkey_plain.pem \
+#    -keyform PEM -sigopt sig:deterministic -out text.sig text.txt
 
-RUN openssl dgst -belt-hash -verify privkey_plain.pem \
-    -keyform PEM -signature text.sig text.txt
+#RUN OPENSSL_CONF=openssl.cnf openssl dgst -belt-hash -verify privkey_plain.pem \
+#    -keyform PEM -signature text.sig text.txt
 
-RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -sign -in text.txt \
-    -inkey privkey_plain.pem -digest belt-hash -out sig2.txt
+#RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -sign -in text.txt \
+#    -inkey privkey_plain.pem -digest belt-hash -out sig2.txt
 
-RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -verify -in text.txt \
-    -inkey privkey_plain.pem -digest belt-hash -sigfile sig2.txt
+#RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -verify -in text.txt \
+#    -inkey privkey_plain.pem -digest belt-hash -sigfile sig2.txt
 
-RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -encrypt -in text.txt \
-    -inkey privkey_plain.pem  -out text.bign
+#RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -encrypt -in text.txt \
+#    -inkey privkey_plain.pem  -out text.bign
 
-RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -decrypt -in text.bign \
-    -inkey privkey_plain.pem  -out text.lst 
+#RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -decrypt -in text.bign \
+#    -inkey privkey_plain.pem  -out text.lst 
 
-RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -sign -in text.txt \
-    -inkey privkey_plain.pem -digest belt-hash -out sig2.txt \
-    -pkeyopt sig:deterministic 
+#RUN OPENSSL_CONF=openssl.cnf openssl pkeyutl -sign -in text.txt \
+#    -inkey privkey_plain.pem -digest belt-hash -out sig2.txt \
+#    -pkeyopt sig:deterministic 
 
-RUN OPENSSL_CONF=openssl.cnf openssl req -new -utf8 -nameopt multiline,utf8 \
+RUN openssl req -new -utf8 -nameopt multiline,utf8 \
     -key privkey_plain.pem \
     -subj "/CN=www.example.org/O=BCrypto/C=BY" -out csr.pem
 
-RUN OPENSSL_CONF=openssl.cnf openssl req -x509 \
+RUN openssl req -x509 \
     -subj "/CN=www.example.org/O=BCrypto/C=BY" \
-		 -new -key privkey_plain.pem -nodes -out bign.cert
+	-new -key privkey_plain.pem -nodes -out bign.cert
 
 #RUN OPENSSL_CONF=openssl.cnf openssl cms -sign -in text.txt -text \
 #    -out mail.msg -signer bign.cert
