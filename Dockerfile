@@ -2,7 +2,7 @@ FROM openssl:debug
 
 RUN apt-get clean 
 RUN apt-get update
-RUN DEBIAN_FRONTEND=noninteractive apt-get install cmake pkg-config -y -q
+RUN DEBIAN_FRONTEND=noninteractive apt-get install cmake pkg-config valgrind -y -q
 
 
 COPY . /usr/src/bee
@@ -171,11 +171,11 @@ RUN openssl pkeyutl -sign -in text.txt \
     -inkey privkey_plain.pem -digest belt-hash -out sig2.txt \
     -pkeyopt sig:deterministic 
 
-RUN OPENSSL_TRACE=ENCODER openssl req -new -utf8 -nameopt multiline,utf8 \
+RUN openssl req -new -utf8 -nameopt multiline,utf8 \
     -key privkey_plain.pem -belt-hash \
     -subj "/CN=www.example.org/O=BCrypto/C=BY" -out csr.pem
 
-RUN OPENSSL_TRACE=ENCODER openssl req -x509 \
+RUN openssl req -x509 \
     -subj "/CN=www.example.org/O=BCrypto/C=BY" \
 	-new -key privkey_plain.pem -nodes -out bign.cert
 
