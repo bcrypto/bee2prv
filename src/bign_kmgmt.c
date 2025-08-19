@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Bign key management for Bee2prv provider
 \created 2025.07.31
-\version 2025.08.13
+\version 2025.08.19
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
