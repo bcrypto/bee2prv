@@ -166,6 +166,7 @@ typedef struct
 static void *bign_key_decoder_newctx(void *provctx) 
 {
     bign_decoder_ctx *ctx = blobCreate(sizeof(bign_decoder_ctx));
+     printf("bign_key_decoder_newctx start\n");
     if (ctx == NULL) {
         return NULL;
     }
@@ -182,8 +183,9 @@ static void bign_key_decoder_freectx(void *vctx)
     }
 }
 
-static int bign_key_decoder_does_selection(void *vctx, int selection) 
+static int bign_key_decoder_does_selection(void *provctx, int selection) 
 { 
+    printf("bign_key_decoder_does_selection start %d\n", selection & BIGN_POSSIBLE_SELECTIONS);
 	return (selection & BIGN_POSSIBLE_SELECTIONS) ? 1 : 0;
 }
 
@@ -200,6 +202,7 @@ static int bign_key_decoder_decode(void *vctx, OSSL_CORE_BIO *in,
     PKCS8_PRIV_KEY_INFO* p8;
     bign_key* key = 0;
     X509_PUBKEY* pubkey;
+    printf("bign_key_decoder_decode start\n");
     if (in == NULL) {
         return 0;
     }
@@ -262,6 +265,7 @@ static int bign_key_decoder_decode(void *vctx, OSSL_CORE_BIO *in,
         params[3] = OSSL_PARAM_construct_end();
         ret = data_cb(params, data_cbarg);
     }
+    printf("bign_key_decoder_decode finish %d\n", ret);
     return ret;
 err:
     if (key)

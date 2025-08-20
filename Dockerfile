@@ -183,5 +183,9 @@ RUN openssl req -x509 \
 
 RUN cat bign.cert
 
+RUN OPENSSL_TRACE=DECODER openssl cms -encrypt -provider bee2prv \
+-in text.txt  -out mail.msg bign.cert
+
 #RUN OPENSSL_CONF=openssl.cnf openssl cms -sign -in text.txt -text \
 #    -out mail.msg -signer bign.cert -inkey privkey_plain.pem
+
