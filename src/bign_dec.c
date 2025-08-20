@@ -209,6 +209,7 @@ static int bign_key_decoder_decode(void *vctx, OSSL_CORE_BIO *in,
     if(!ctx->prv->core_func.c_bio_read_ex(in, buf, PARAM_BUF_SIZE, &read))
 		return 0;
 
+    printf("bign_key_decoder_decode read %d\n", read);
     if (!(selection & BIGN_POSSIBLE_SELECTIONS)) {
         return 0;
     }
@@ -217,9 +218,11 @@ static int bign_key_decoder_decode(void *vctx, OSSL_CORE_BIO *in,
 	if (!key)
 		return 0;
 	memSetZero(key, sizeof(bign_key));
+    printf("bign_key_decoder_decode selection %d\n", selection);
     walker = buf;
     if (selection & OSSL_KEYMGMT_SELECT_PRIVATE_KEY) 
     {
+        printf("bign_key_decoder_decode private key\n");
         p8 = d2i_PKCS8_PRIV_KEY_INFO(NULL, &walker, read);
         if (!p8)
             goto err;
@@ -230,14 +233,17 @@ static int bign_key_decoder_decode(void *vctx, OSSL_CORE_BIO *in,
     else if (selection & OSSL_KEYMGMT_SELECT_PUBLIC_KEY)   
     {
         pubkey = d2i_X509_PUBKEY(NULL, &walker, read);
+        printf("bign_key_decoder_decode pubkey %p \n", pubkey);
         if (!pubkey)
             goto err;
+        printf("bign_key_decoder_decode public key decoded\n");
         // декодировать параметры открытого ключа
         if(!evpBign_pub_decode(key, pubkey))
             goto err;
     }
     else if (selection & OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS) 
     {
+        printf("bign_key_decoder_decode parameters only\n");
         bool_t specified;
         if (!pem_params_parse((char*)buf, (char*)der, &read))
             goto err;
@@ -251,6 +257,7 @@ static int bign_key_decoder_decode(void *vctx, OSSL_CORE_BIO *in,
  
 	// Передача ключа по ссылке во внешнее окружение
     if (key != NULL) {
+        printf("bign_key_decoder_decode bign_key export\n");
         OSSL_PARAM params[4];
         int object_type = OSSL_OBJECT_UNKNOWN;
 
