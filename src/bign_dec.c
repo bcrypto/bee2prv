@@ -15,6 +15,8 @@
 #if OPENSSL_VERSION_MAJOR >= 3
 #include <ctype.h>
 
+#include <openssl/asn1.h>
+#include <openssl/asn1t.h>
 #include <openssl/core_object.h>
 #include <openssl/evp.h>
 #include <openssl/err.h>
@@ -152,6 +154,41 @@ static int pem_params_parse(const char* pem, char* der, size_t* len)
 
 
 /*
+ * Start blatant code steal. Alternative: Open up d2i_X509_PUBKEY_INTERNAL
+ * as per https://github.com/openssl/openssl/issues/16697 (TBD)
+ * Code from openssl/crypto/x509/x_pubkey.c as
+ * ossl_d2i_X509_PUBKEY_INTERNAL is presently not public
+ */
+struct X509_pubkey_st {
+    X509_ALGOR *algor;
+    ASN1_BIT_STRING *public_key;
+
+    EVP_PKEY *pkey;
+
+    /* extra data for the callback, used by d2i_PUBKEY_ex */
+    OSSL_LIB_CTX *libctx;
+    char *propq;
+};
+
+ASN1_SEQUENCE(X509_PUBKEY_INTERNAL) = {
+        ASN1_SIMPLE(X509_PUBKEY, algor, X509_ALGOR),
+        ASN1_SIMPLE(X509_PUBKEY, public_key, ASN1_BIT_STRING)
+} static_ASN1_SEQUENCE_END_name(X509_PUBKEY, X509_PUBKEY_INTERNAL)
+
+static X509_PUBKEY *d2i_X509_PUBKEY_INTERNAL(
+    const unsigned char **pp, long len, OSSL_LIB_CTX *libctx
+) {
+    X509_PUBKEY *xpub = OPENSSL_zalloc(sizeof(*xpub));
+
+    if (xpub == NULL)
+        return NULL;
+    return (X509_PUBKEY *)ASN1_item_d2i_ex(
+        (ASN1_VALUE **)&xpub, pp, len, 
+        ASN1_ITEM_rptr(X509_PUBKEY_INTERNAL), libctx, NULL);
+}
+/* end steal https://github.com/openssl/openssl/issues/16697 */
+
+/*
 *******************************************************************************
 Декодер bign
 *******************************************************************************
@@ -226,7 +263,9 @@ static int bign_key_decoder_decode(void *vctx, OSSL_CORE_BIO *in,
     }  
     else if (selection & OSSL_KEYMGMT_SELECT_PUBLIC_KEY)   
     {
-        pubkey = d2i_X509_PUBKEY(NULL, &walker, read);
+        // Вызов d2i_X509_PUBKEY порождает рекурсию
+        // pubkey = d2i_X509_PUBKEY(NULL, &walker, read);
+        pubkey = d2i_X509_PUBKEY_INTERNAL(&walker, read, NULL);
         if (!pubkey)
             goto err;
         // декодировать параметры открытого ключа

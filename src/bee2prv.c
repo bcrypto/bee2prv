@@ -178,7 +178,7 @@ static const OSSL_ALGORITHM bee2_provider_kdfs[] = {
 
 /* Алгоритмы управления ключами bign */
 static const OSSL_ALGORITHM bee2_provider_keymgmt[] = {
-    { "bign", "provider=bee2prv", 
+    { "bign:bign-pubkey", "provider=bee2prv", 
         bign_key_functions,  "BIGN key management"},
     { NULL, NULL, NULL, NULL }
 };
