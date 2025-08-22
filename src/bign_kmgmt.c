@@ -15,9 +15,12 @@
 #if OPENSSL_VERSION_MAJOR >= 3
 
 #include <stdio.h>
+#include <openssl/asn1.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/params.h>
+#include <openssl/param_build.h>
+#include <openssl/x509.h>
 
 #include "bee2/core/blob.h"
 #include "bee2/core/mem.h"
@@ -134,15 +137,34 @@ static void *prvBign_dup(const void *keydata_from, int selection)
     return key;
 }
 
+void print_bign_key(bign_key* key)
+{
+    size_t l = key->params->l;
+    printf("Bign key\nPrivate:\n");
+    for(size_t i = 0; i < l / 4; i++)
+        printf("%02x", key->privkey[i]);
+    printf("\nPublic:\n");
+    for(size_t i = 0; i < l / 2; i++)
+        printf("%02x", key->pubkey[i]);
+    printf("\nParams:\n l = %zu\n", l);
+}
+
  void *prvBign_key_load(const void *reference, size_t size) 
  {
     bign_key *ctx;
+    ASN1_OBJECT *otmp = OBJ_nid2obj(NID_belt_ecb128);
     printf("prvBign_key_load start\n");
+    printf("cipher nid %d\n", OBJ_sn2nid("belt-ecb128"));
+    printf("cipher alg %p\n", otmp);
+    if(otmp)
+        printf("nid %p\n", OBJ_get0_data(otmp));
+    
 
     if (size == sizeof(bign_key)) 
     {
         /* В ссылке передается адрес объекта */
         ctx = *(bign_key **)reference;
+        print_bign_key(ctx);
 
         /* Захватываем объект и обнуляем исходную ссылку */
         *(bign_key **)reference = NULL;
@@ -255,6 +277,11 @@ static int prvBign_key_get_params(void *keydata, OSSL_PARAM params[])
     if ((p = OSSL_PARAM_locate(params, "security-category")) != NULL
         && !OSSL_PARAM_set_int(p, 0))
         return 0;
+    if ((p = OSSL_PARAM_locate(params, "encoded-pub-key")) != NULL) {
+        printf("prvBign_key_get_params encoded-pub-key !!!!!!!!!\n");
+        if (!OSSL_PARAM_set_octet_string(p, NULL, 0))
+            return 0;
+    }
     return 1;
 }
 
@@ -410,6 +437,141 @@ static void prvBign_gen_cleanup(void *genctx)
         blobClose(gctx);
 }
 
+#define BUFSIZE 1000
+#if defined(NDEBUG) || defined(OPENSSL_NO_STDIO)
+static void debug_print(const char *fmt, ...)
+{
+}
+#else
+static void debug_print(const char *fmt, ...)
+{
+    char out[BUFSIZE];
+    va_list argptr;
+
+    va_start(argptr, fmt);
+    vsnprintf(out, BUFSIZE, fmt, argptr);
+    va_end(argptr);
+    fprintf(stderr, "TEMPLATE_KM: %s", out);
+}
+#endif
+
+static int key_to_params(void *key, OSSL_PARAM_BLD *tmpl,
+                         OSSL_PARAM params[], int include_private)
+{
+    if (key == NULL)
+        return 0;
+
+    /* add public and/or private key parts to templ as possible */
+
+    return 1;
+}
+
+static int template_export(void *key, int selection, OSSL_CALLBACK *param_cb,
+                           void *cbarg)
+{
+    OSSL_PARAM_BLD *tmpl;
+    OSSL_PARAM *params = NULL;
+    int ret = 0;
+
+    debug_print("export %p\n", key);
+    if (key == NULL)
+        return 0;
+
+    if ((selection & OSSL_KEYMGMT_SELECT_KEYPAIR) == 0)
+        return 0;
+
+    tmpl = OSSL_PARAM_BLD_new();
+    if (tmpl == NULL)
+        return 0;
+
+    if ((selection & OSSL_KEYMGMT_SELECT_KEYPAIR) != 0) {
+        int include_private = ((selection & OSSL_KEYMGMT_SELECT_PRIVATE_KEY) != 0);
+
+        if (!key_to_params(key, tmpl, NULL, include_private))
+            goto err;
+    }
+
+    params = OSSL_PARAM_BLD_to_param(tmpl);
+    if (params == NULL)
+        goto err;
+
+    ret = param_cb(params, cbarg);
+    OSSL_PARAM_free(params);
+err:
+    OSSL_PARAM_BLD_free(tmpl);
+    debug_print("export result %d\n", ret);
+    return ret;
+}
+
+static ossl_inline int ossl_param_is_empty(const OSSL_PARAM params[])
+{
+    return params == NULL || params->key == NULL;
+}
+
+static int ossl_template_key_fromdata(void *key,
+                                      const OSSL_PARAM params[],
+                                      int include_private)
+{
+    const OSSL_PARAM *param_priv_key = NULL, *param_pub_key;
+
+    if (key == NULL)
+        return 0;
+    if (ossl_param_is_empty(params))
+        return 0;
+
+    /* validate integrity of key (algorithm type specific) */
+
+    param_pub_key = OSSL_PARAM_locate_const(params, "pub");
+    if (include_private)
+        param_priv_key =
+            OSSL_PARAM_locate_const(params, "priv");
+
+    if (param_pub_key == NULL && param_priv_key == NULL)
+        return 0;
+
+    if (param_priv_key != NULL) {
+        /* retrieve private key and check integrity */
+    }
+
+    if (param_pub_key != NULL) {
+        /* retrieve public key and check integrity */
+    }
+
+    return 1;
+}
+
+static int template_import(void *key, int selection, const OSSL_PARAM params[])
+{
+    int ok = 1;
+    int include_private;
+
+    debug_print("import %p\n", key);
+    if (key == NULL)
+        return 0;
+
+    if ((selection & OSSL_KEYMGMT_SELECT_KEYPAIR) == 0)
+        return 0;
+
+    include_private = selection & OSSL_KEYMGMT_SELECT_PRIVATE_KEY ? 1 : 0;
+    ok = ok && ossl_template_key_fromdata(key, params, include_private);
+
+    debug_print("import result %d\n", ok);
+    return ok;
+}
+   
+static const OSSL_PARAM template_key_types[] = {
+    OSSL_PARAM_octet_string("pub", NULL, 0),
+    OSSL_PARAM_octet_string("priv", NULL, 0),
+    OSSL_PARAM_END
+};
+
+static const OSSL_PARAM *template_imexport_types(int selection)
+{
+    debug_print("getting imexport types\n");
+    if ((selection & OSSL_KEYMGMT_SELECT_KEYPAIR) != 0)
+        return template_key_types;
+    return NULL;
+}
 /*
 *******************************************************************************
 Таблица функций управления ключами bign
@@ -437,6 +599,10 @@ const OSSL_DISPATCH bign_key_functions[] =
       (void (*)(void))prvBign_gen_settable_params },
     { OSSL_FUNC_KEYMGMT_GEN, (void (*)(void))prvBign_key_generate },
     { OSSL_FUNC_KEYMGMT_GEN_CLEANUP, (void (*)(void))prvBign_gen_cleanup },
+    { OSSL_FUNC_KEYMGMT_IMPORT_TYPES, (void (*)(void))template_imexport_types },
+    { OSSL_FUNC_KEYMGMT_EXPORT_TYPES, (void (*)(void))template_imexport_types },
+    { OSSL_FUNC_KEYMGMT_IMPORT, (void (*)(void))template_import },
+    { OSSL_FUNC_KEYMGMT_EXPORT, (void (*)(void))template_export },
     { 0, NULL }
 };
 
