@@ -25,6 +25,30 @@ extern "C" {
 
 #include <openssl/objects.h>
 
+/* belt-hash256 */
+extern const char OID_belt_hash[];
+extern const char SN_belt_hash[];
+extern const char LN_belt_hash[];
+#define NID_belt_hash OBJ_sn2nid(SN_belt_hash)
+
+/* bash256 */
+extern const char OID_bash256[];
+extern const char SN_bash256[];
+extern const char LN_bash256[];
+#define NID_bash256 OBJ_sn2nid(SN_bash256)
+
+/* bash384 */
+extern const char OID_bash384[];
+extern const char SN_bash384[];
+extern const char LN_bash384[];
+#define NID_bash384 OBJ_sn2nid(SN_bash384)
+
+/* bash512 */
+extern const char OID_bash512[];
+extern const char SN_bash512[];
+extern const char LN_bash512[];
+#define NID_bash512 OBJ_sn2nid(SN_bash512)
+
 /* bign-pubkey */
 extern const char OID_bign_pubkey[];
 extern const char SN_bign_pubkey[];
@@ -91,6 +115,12 @@ extern const char OID_bign_keytransport[];
 extern const char SN_bign_keytransport[];
 extern const char LN_bign_keytransport[];
 #define NID_bign_keytransport OBJ_sn2nid(SN_bign_keytransport)
+
+/* belt-ecb128 */
+extern const char OID_belt_ecb128[];
+extern const char SN_belt_ecb128[];
+extern const char LN_belt_ecb128[];
+#define NID_belt_ecb128 OBJ_sn2nid(SN_belt_ecb128)
 
 #ifdef __cplusplus
 } /* extern "C" */

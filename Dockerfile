@@ -1,4 +1,4 @@
-FROM ubuntu:noble-20250619
+FROM openssl:bign
 
 RUN apt-get clean 
 RUN apt-get update
@@ -209,11 +209,18 @@ RUN openssl req -new -utf8 -nameopt multiline,utf8 \
 
 RUN cat csr.pem
 
+RUN openssl req -in csr.pem -verify
+
 RUN openssl req -x509 \
     -subj "/CN=www.example.org/O=BCrypto/C=BY" \
 	-new -key privkey_plain.pem -nodes -out bign.cert
 
 RUN cat bign.cert
+
+RUN openssl verify -check_ss_sig -CAfile bign.cert bign.cert 
+
+RUN OPENSSL_TRACE=ENCODER openssl cms -encrypt -provider bee2prv \
+ -in text.txt  -out mail.msg bign.cert
 
 #RUN OPENSSL_CONF=openssl.cnf openssl cms -sign -in text.txt -text \
 #    -out mail.msg -signer bign.cert -inkey privkey_plain.pem

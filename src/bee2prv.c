@@ -63,13 +63,17 @@ static void core_func_dispatch(core_func_table* func, const OSSL_DISPATCH *fns)
 #define SIG_REG(sig, hash, hashname)\
     OBJ_REG(sig ##_with_## hash); \
     prv->core_func.c_core_obj_add_sigid_fn( \
-        core, OID_## sig ##_with_## hash, hashname, "bign");
+        core, OID_## sig ##_with_## hash, hashname, "bign-pubkey");
 
 
 
 static void register_objects(void *provctx, const OSSL_CORE_HANDLE *core)
 {
     bee2_prv_ctx* prv = (bee2_prv_ctx*) provctx;
+    OBJ_REG(belt_hash);
+    OBJ_REG(bash256);
+    OBJ_REG(bash384);
+    OBJ_REG(bash512);
     OBJ_REG(bign_pubkey);
     OBJ_REG(bign_curve256v1);
     OBJ_REG(bign_curve384v1);
