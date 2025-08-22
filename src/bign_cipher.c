@@ -35,6 +35,7 @@ typedef struct bign_asym_ctx
 static void prvBign_freectx(void *vctx)
 {
     bign_asym_ctx *dctx = (bign_asym_ctx *)vctx;
+    printf("prvBign_freectx start\n");
     if (dctx)
     {
         ASSERT(memIsValid(dctx, sizeof(bign_asym_ctx)));
@@ -57,6 +58,7 @@ static void *prvBign_newctx(void *provctx)
 static int prvBign_init(void *vctx, void *key, const OSSL_PARAM params[])
 {
     bign_asym_ctx *ctx = (bign_asym_ctx *) vctx;
+    printf("prvBign_init start\n");
     if (!ctx)
         return 0;
 
@@ -84,6 +86,8 @@ static int prvBign_encrypt(
 ) {
     bign_asym_ctx *ctx = (bign_asym_ctx *) vctx;
     bign_key* key;
+    int ret = 0;
+    printf("prvBign_encrypt start\n");
 	// разобрать указатели
     if (!ctx)
         return 0;
@@ -97,8 +101,13 @@ static int prvBign_encrypt(
 	if (!out) 
 		return 1;
 	// зашифровать (установить защиту)
-	return bignKeyWrap(out, key->params, in, inlen, 0, key->pubkey, 
+	ret = bignKeyWrap(out, key->params, in, inlen, 0, key->pubkey, 
 		rngStepR, 0) == ERR_OK;
+    printf("prvBign_encrypt finish %d\n", ret);
+    for(int i = 0; i < inlen; i++)
+        printf("%02x", out[i]);
+    printf("\n");
+    return ret;
 }
 
 static int prvBign_decrypt(

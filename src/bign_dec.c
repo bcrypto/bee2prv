@@ -246,7 +246,7 @@ static int bign_key_decoder_decode(void *vctx, OSSL_CORE_BIO *in,
     if(!ctx->prv->core_func.c_bio_read_ex(in, buf, PARAM_BUF_SIZE, &read))
 		return 0;
 
-    printf("bign_key_decoder_decode read %d\n", read);
+    printf("bign_key_decoder_decode read %ld\n", read);
     if (!(selection & BIGN_POSSIBLE_SELECTIONS)) {
         return 0;
     }
@@ -295,9 +295,9 @@ static int bign_key_decoder_decode(void *vctx, OSSL_CORE_BIO *in,
  
 	// Передача ключа по ссылке во внешнее окружение
     if (key != NULL) {
-        printf("bign_key_decoder_decode bign_key export\n");
         OSSL_PARAM params[4];
         int object_type = OSSL_OBJECT_UNKNOWN;
+        printf("bign_key_decoder_decode bign_key export\n");
 
         params[0] =
             OSSL_PARAM_construct_int("type", &object_type);

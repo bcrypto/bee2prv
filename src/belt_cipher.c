@@ -117,12 +117,14 @@ typedef struct belt_ctx
 
 static void prvBelt_freectx(void *vctx) {
 	blob_t blob = (blob_t) vctx;
+	printf("prvBelt_freectx\n");
     blobClose(blob);
 }
 
 static int prvBelt_final(
 	void *vctx, unsigned char *out, size_t *outlen, size_t outsize
 ) {
+	printf("prvBelt_final\n");
     *outlen = 0; 
     return 1;
 }
@@ -191,6 +193,7 @@ static int prvBeltECB_encrypt_init(
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
 	belt_ctx *ctx = (belt_ctx *)vctx;
+	printf("prvBeltECB_encrypt_init start\n");
 	if (key)
 		beltECBStart(ctx->state, key, ctx->keylen);
 	ctx->encrypt = 1;
@@ -213,6 +216,7 @@ static int prvBeltECB_update(
     size_t outsize, const unsigned char *in, size_t inlen
 ) {
     belt_ctx *ctx = (belt_ctx *)vctx;
+	printf("prvBeltECB_update start\n");
 	memMove(out, in, inlen);
 	if (ctx->encrypt)
 		beltECBStepE(out, inlen, ctx->state);
