@@ -27,17 +27,17 @@ RUN openssl version
 RUN openssl version -d
 
 
-RUN sed -i -e '/^.default_sect.$/a activate = 1' /usr/lib/ssl/openssl.cnf
+RUN sed -i -e '/^.default_sect.$/a activate = 1' /usr/local/ssl/openssl.cnf
 
-RUN sed -i -e '/^.provider_sect.$/a bee2prv = bee2prv_section' /usr/lib/ssl/openssl.cnf
+RUN sed -i -e '/^.provider_sect.$/a bee2prv = bee2prv_section' /usr/local/ssl/openssl.cnf
 
 RUN sed -i -e '0,/[#]\{5,\}/s/[#]\{5,\}/[bee2prv_section] \n\
 identity = bee2prv \n\
 module = \/usr\/local\/lib\/libbee2prv.so \n\
 activate = 1 \n\
-\n\#########################/g' /usr/lib/ssl/openssl.cnf
+\n\#########################/g' /usr/local/ssl/openssl.cnf
 
-#RUN cat /usr/lib/ssl/openssl.cnf
+#RUN cat /usr/local/ssl/openssl.cnf
 
 RUN openssl list -providers
 
