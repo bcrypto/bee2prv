@@ -11,6 +11,24 @@
 */
 #include "bee2prv/oids.h"
 
+/* belt-hash256 */
+const char OID_belt_hash[] = "1.2.112.0.2.0.34.101.31.81";
+const char SN_belt_hash[] = "belt-hash";
+const char LN_belt_hash[] = "belt-hash";
+
+/* bash */
+const char OID_bash256[] = "1.2.112.0.2.0.34.101.77.11";
+const char SN_bash256[] = "bash256";
+const char LN_bash256[] = "bash256";
+
+const char OID_bash384[] = "1.2.112.0.2.0.34.101.77.12";
+const char SN_bash384[] = "bash384";
+const char LN_bash384[] = "bash384";
+
+const char OID_bash512[] = "1.2.112.0.2.0.34.101.77.13";
+const char SN_bash512[] = "bash512";
+const char LN_bash512[] = "bash512";
+
 /* bign-pubkey */
 const char OID_bign_pubkey[] = "1.2.112.0.2.0.34.101.45.2.1";
 const char SN_bign_pubkey[] = "bign-pubkey";
@@ -60,3 +78,16 @@ const char LN_bign_with_bash512[] = "bign-with-bash512";
 const char OID_bign_keytransport[] = "1.2.112.0.2.0.34.101.45.41";
 const char SN_bign_keytransport[] = "bign-keytransport";
 const char LN_bign_keytransport[] = "bign-keytransport";
+
+/* belt_ecb */
+const char OID_belt_ecb128[] = "1.2.112.0.2.0.34.101.31.11";
+const char SN_belt_ecb128[] = "belt-ecb128";
+const char LN_belt_ecb128[] = "belt-ecb128";
+
+const char OID_belt_ecb192[] = "1.2.112.0.2.0.34.101.31.12";
+const char SN_belt_ecb192[] = "belt-ecb192";
+const char LN_belt_ecb192[] = "belt-ecb192";
+
+const char OID_belt_ecb256[] = "1.2.112.0.2.0.34.101.31.13";
+const char SN_belt_ecb256[] = "belt-ecb256";
+const char LN_belt_ecb256[] = "belt-ecb256";
