@@ -63,7 +63,7 @@ static void core_func_dispatch(core_func_table* func, const OSSL_DISPATCH *fns)
 #define SIG_REG(sig, hash, hashname)\
     OBJ_REG(sig ##_with_## hash); \
     prv->core_func.c_core_obj_add_sigid_fn( \
-        core, OID_## sig ##_with_## hash, hashname, "bign-pubkey");
+        core, OID_## sig ##_with_## hash, hashname, "bign");
 
 
 
@@ -74,11 +74,13 @@ static void register_objects(void *provctx, const OSSL_CORE_HANDLE *core)
     OBJ_REG(bash256);
     OBJ_REG(bash384);
     OBJ_REG(bash512);
+    OBJ_REG(bign);
     OBJ_REG(bign_pubkey);
     OBJ_REG(bign_curve256v1);
     OBJ_REG(bign_curve384v1);
     OBJ_REG(bign_curve512v1);
     OBJ_REG(bign_primefield);
+    OBJ_REG(bign_keytransport);
     SIG_REG(bign, hbelt, "belt-hash");
     SIG_REG(bign, bash384, "bash384");
     SIG_REG(bign, bash512, "bash512");
@@ -220,7 +222,7 @@ static const OSSL_ALGORITHM bee2_provider_signatures[] = {
 };
 
 static const OSSL_ALGORITHM bee2_provider_asym_ciphers[] = {
-    { "bign", "provider=bee2prv", bign_cipher_functions, 
+    { "bign:1.2.112.0.2.0.34.101.45.41", "provider=bee2prv", bign_cipher_functions, 
         "STB 34.101.45 (bign): asymmetric cipher" },
     { NULL, NULL, NULL, NULL }
 };

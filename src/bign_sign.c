@@ -159,7 +159,7 @@ static int prvBign_set_ctx_params(void *vctx, const OSSL_PARAM params[])
     return 1;
 }
 
-const OSSL_PARAM *prvBign_gettable_ctx_params(void *vctx) {
+static const OSSL_PARAM *prvBign_gettable_ctx_params(void *vctx) {
     static const OSSL_PARAM params[] = {
         OSSL_PARAM_octet_string("algorithm-id", NULL, 0),
         OSSL_PARAM_END
@@ -185,7 +185,7 @@ static int prvBign_get_ctx_params(void *vctx, OSSL_PARAM *params)
 
 /* Sign/Verify wrappers */
 
-static int bign_get_aid(unsigned char* oidbuf, const char *alg_name) {
+int bign_get_aid(unsigned char* oidbuf, const char *alg_name) {
    X509_ALGOR *algor = X509_ALGOR_new();
    int aidlen = 0;
    unsigned char* p = oidbuf;
@@ -384,7 +384,7 @@ static int prvBign_digest_sign_final(
     return prvBign_sign(vctx, sig, siglen, digest, dlen);
 }
 
-int prvBign_digest_verify_final(
+static int prvBign_digest_verify_final(
     void *vctx, const unsigned char *sig, size_t siglen
 ) {
     bign_pkey_ctx *dctx = (bign_pkey_ctx *)vctx;

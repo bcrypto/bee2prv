@@ -29,6 +29,11 @@ const char OID_bash512[] = "1.2.112.0.2.0.34.101.77.13";
 const char SN_bash512[] = "bash512";
 const char LN_bash512[] = "bash512";
 
+/* bign */
+const char OID_bign[] = "1.2.112.0.2.0.34.101.45";
+const char SN_bign[] = "bign";
+const char LN_bign[] = "bign";
+
 /* bign-pubkey */
 const char OID_bign_pubkey[] = "1.2.112.0.2.0.34.101.45.2.1";
 const char SN_bign_pubkey[] = "bign-pubkey";

@@ -219,8 +219,11 @@ RUN cat bign.cert
 
 RUN openssl verify -check_ss_sig -CAfile bign.cert bign.cert 
 
-RUN OPENSSL_TRACE=ENCODER openssl cms -encrypt -provider bee2prv \
- -in text.txt  -out mail.msg bign.cert
+#RUN OPENSSL_TRACE=ENCODER openssl cms -encrypt -provider bee2prv \
+# -in text.txt  -print bign.cert
 
-#RUN OPENSSL_CONF=openssl.cnf openssl cms -sign -in text.txt -text \
-#    -out mail.msg -signer bign.cert -inkey privkey_plain.pem
+RUN openssl cms -sign -in text.txt -outform PEM \
+    -out mail.msg -signer bign.cert -inkey privkey_plain.pem
+
+RUN cat mail.msg
+

@@ -49,6 +49,12 @@ extern const char SN_bash512[];
 extern const char LN_bash512[];
 #define NID_bash512 OBJ_sn2nid(SN_bash512)
 
+/* bign */
+extern const char OID_bign[];
+extern const char SN_bign[];
+extern const char LN_bign[];
+#define NID_bign OBJ_sn2nid(SN_bign)
+
 /* bign-pubkey */
 extern const char OID_bign_pubkey[];
 extern const char SN_bign_pubkey[];
