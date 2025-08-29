@@ -196,6 +196,7 @@ static int prvBign_match(const void *key1, const void *key2, int selection)
     const bign_key *keya = key1;
     const bign_key *keyb = key2;
     int ok = 1;
+    printf("prvBign_match start\n");
 
     ok = prvBign_param_cmp(keya, keyb);
 
@@ -216,6 +217,7 @@ static int prvBign_validate(const void *keydata, int selection, int checktype)
 {
     const bign_key *key = keydata;
     int ok = 1;
+    printf("prvBign_validate start\n");
 
     if ((selection & BIGN_POSSIBLE_SELECTIONS) == 0)
         return 1;

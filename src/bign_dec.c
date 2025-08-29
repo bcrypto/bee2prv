@@ -281,8 +281,8 @@ static int bign_key_decoder_decode(void *vctx, OSSL_CORE_BIO *in,
     }
     else if (selection & OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS) 
     {
-        printf("bign_key_decoder_decode parameters only\n");
         bool_t specified;
+        printf("bign_key_decoder_decode parameters only\n");
         if (!pem_params_parse((char*)buf, (char*)der, &read))
             goto err;
         walker = der;
