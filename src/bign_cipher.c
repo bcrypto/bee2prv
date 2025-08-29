@@ -134,7 +134,6 @@ static const OSSL_PARAM *prvBign_gettable_ctx_params(void *vctx) {
         OSSL_PARAM_octet_string("algorithm-id-params", NULL, 0),
         OSSL_PARAM_END
     };
-    printf("114-bign-sign gettable_ctx_params");
     return params;
 }
 
@@ -142,7 +141,6 @@ static int prvBign_get_ctx_params(void *vctx, OSSL_PARAM *params)
 {
     bign_asym_ctx *ctx = (bign_asym_ctx *)vctx;
     OSSL_PARAM *p;
-    printf("114-bign-sign prvBign_get_ctx_params %zu\n", ctx->aid_len);
     if (ctx == NULL)
         return 0;
 
@@ -151,7 +149,6 @@ static int prvBign_get_ctx_params(void *vctx, OSSL_PARAM *params)
         && !OSSL_PARAM_set_octet_string(
             p, ctx->aid_len == 0 ? NULL : ctx->aid_buf, ctx->aid_len))
         return 0;
-    print_params(params);
     return 1;
 }
 

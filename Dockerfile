@@ -227,3 +227,7 @@ RUN openssl cms -sign -in text.txt -outform PEM \
 
 RUN cat mail.msg
 
+RUN openssl cms -verify -in mail.msg -inform pem \
+  -CAfile bign.cert -out verified_cert.pem -outform pem -purpose any
+
+RUN cat verified_cert.pem
