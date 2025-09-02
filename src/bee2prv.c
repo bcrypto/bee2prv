@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief Registration of Bee2prv provider in OpenSSL
 \created 2025.07.02
-\version 2025.08.18
+\version 2025.09.02
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -221,6 +221,12 @@ static const OSSL_ALGORITHM bee2_provider_signatures[] = {
     { NULL, NULL, NULL, NULL }
 };
 
+static const OSSL_ALGORITHM bee2_provider_keyexch[] = {
+    { "bign", "provider=bee2prv", bign_keyexch_functions,
+     "STB 34.101.45 (bign): key exchange"},
+    { NULL, NULL, NULL, NULL }
+};
+
 static const OSSL_ALGORITHM bee2_provider_asym_ciphers[] = {
     { "bign:1.2.112.0.2.0.34.101.45.41", "provider=bee2prv", bign_cipher_functions, 
         "STB 34.101.45 (bign): asymmetric cipher" },
@@ -302,6 +308,8 @@ static const OSSL_ALGORITHM *bee2_provider_query_operation(
         case OSSL_OP_CIPHER:
             /* Симметричное шифрование */
             return bee2_provider_ciphers; 
+        case OSSL_OP_KEYEXCH:
+            return bee2_provider_keyexch;
         default:
             return NULL; /* Операция не поддерживается */
     }
