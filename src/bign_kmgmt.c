@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Bign key management for Bee2prv provider
 \created 2025.07.31
-\version 2025.08.19
+\version 2025.09.02
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -14,6 +14,7 @@
 
 #if OPENSSL_VERSION_MAJOR >= 3
 
+#include <openssl/core_names.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/params.h>
@@ -72,6 +73,21 @@ const char* bign_alg_id(int l)
             return SN_bign_with_bash384;
         case 256:
             return SN_bign_with_bash512;
+        default:
+            return NULL;
+    }
+}
+
+const char* bign_alg_curve(int l) 
+{
+    switch(l) 
+    {
+        case 128:
+            return SN_bign_curve256v1;
+        case 192:
+            return SN_bign_curve384v1;
+        case 256:
+            return SN_bign_curve512v1;
         default:
             return NULL;
     }
@@ -212,12 +228,13 @@ static const OSSL_PARAM *prvBign_key_gettable_params(void *provctx)
 {
     static const OSSL_PARAM params[] = 
     {
-        OSSL_PARAM_int("bits", NULL),
-        OSSL_PARAM_int("security-bits", NULL),
+        OSSL_PARAM_int(OSSL_PKEY_PARAM_BITS, NULL),
+        OSSL_PARAM_int(OSSL_PKEY_PARAM_SECURITY_BITS, NULL),
         OSSL_PARAM_int("security-category", NULL),
-        OSSL_PARAM_int("max-size", NULL),
-        OSSL_PARAM_utf8_string("default-digest", NULL, 0),
-        OSSL_PARAM_utf8_string("mandatory-digest", NULL, 0),
+        OSSL_PARAM_int(OSSL_PKEY_PARAM_MAX_SIZE, NULL),
+        OSSL_PARAM_utf8_string(OSSL_PKEY_PARAM_DEFAULT_DIGEST, NULL, 0),
+        OSSL_PARAM_utf8_string(OSSL_PKEY_PARAM_MANDATORY_DIGEST, NULL, 0),
+        OSSL_PARAM_utf8_string(OSSL_PKEY_PARAM_GROUP_NAME, NULL, 0),
         OSSL_PARAM_END
     };
     return params;
@@ -231,22 +248,25 @@ static int prvBign_key_get_params(void *keydata, OSSL_PARAM params[])
     if (!key)
         return 1;
     l = key->params->l;
-    if (((p = OSSL_PARAM_locate(params, "default-digest")) != NULL)
-        && (l == 128 || l == 192 || l == 256) 
+    if (((p = OSSL_PARAM_locate(params, OSSL_PKEY_PARAM_DEFAULT_DIGEST)) 
+        != NULL) && (l == 128 || l == 192 || l == 256) 
         && !OSSL_PARAM_set_utf8_string(p, bign_default_md(l)))
         return 0;     
-    if ((p = OSSL_PARAM_locate(params, "max-size")) != NULL
+    if ((p = OSSL_PARAM_locate(params, OSSL_PKEY_PARAM_MAX_SIZE)) != NULL
         && !OSSL_PARAM_set_int(p, l / 8 * 3))
         return 0;
-    if ((p = OSSL_PARAM_locate(params, "bits")) != NULL
+    if ((p = OSSL_PARAM_locate(params, OSSL_PKEY_PARAM_BITS)) != NULL
         && !OSSL_PARAM_set_int(p, l * 2))
         return 0;
-    if ((p = OSSL_PARAM_locate(params, "security-bits")) != NULL
+    if ((p = OSSL_PARAM_locate(params, OSSL_PKEY_PARAM_SECURITY_BITS)) != NULL
         && !OSSL_PARAM_set_int(p, l))
         return 0;
     if ((p = OSSL_PARAM_locate(params, "security-category")) != NULL
         && !OSSL_PARAM_set_int(p, 0))
         return 0;
+    if (((p = OSSL_PARAM_locate(params, OSSL_PKEY_PARAM_GROUP_NAME)) != NULL)
+        && !OSSL_PARAM_set_utf8_string(p, bign_alg_curve(l)))
+        return 0; 
     return 1;
 }
 
