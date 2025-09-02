@@ -220,6 +220,9 @@ extern const OSSL_DISPATCH bign_signature_functions[];
 extern const OSSL_DISPATCH bign_cipher_functions[];
 extern const OSSL_DISPATCH bign_keyexch_functions[];
 
+int prov_get_capabilities(void *provctx, const char *capability,
+    OSSL_CALLBACK *cb, void *arg);
+
 const char* bign_default_md(int l);
 const char* bign_alg_id(int l);
 int bign_get_aid(unsigned char* oidbuf, const char *alg_name);

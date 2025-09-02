@@ -328,6 +328,8 @@ static const OSSL_DISPATCH bee2_provider_dispatch_table[] = {
     { OSSL_FUNC_PROVIDER_TEARDOWN, (void (*)(void))bee2_provider_ctx_free },
     { OSSL_FUNC_PROVIDER_QUERY_OPERATION, 
         (void (*)(void))bee2_provider_query_operation },
+    { OSSL_FUNC_PROVIDER_GET_CAPABILITIES,
+        (void (*)(void))prov_get_capabilities },
     { 0, NULL } /* Окончание списка */
 };
 
