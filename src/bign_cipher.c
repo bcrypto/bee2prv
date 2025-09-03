@@ -26,9 +26,12 @@
 
 #include "bee2prv/bee2prv.h"
 
+# define MAX_ALGORITHM_ID_SIZE  256 /* AlgorithmIdentifier DER */
 typedef struct bign_asym_ctx
 {
     bign_key* key;      /*< ключ */
+    unsigned char aid_buf[MAX_ALGORITHM_ID_SIZE];
+    size_t  aid_len;
 } bign_asym_ctx;
 
 
@@ -77,6 +80,7 @@ static int prvBign_init(void *vctx, void *key, const OSSL_PARAM params[])
 
     //if (!prvBign_set_ctx_params(ctx, params))
     //    return 0;
+    ctx->aid_len = bign_get_aid(ctx->aid_buf, "bign-keytransport");
     return 1;
 }
 
@@ -133,6 +137,30 @@ static int prvBign_decrypt(
 		key->privkey) == ERR_OK;
 }
 
+static const OSSL_PARAM *prvBign_gettable_ctx_params(void *vctx) {
+    static const OSSL_PARAM params[] = {
+        OSSL_PARAM_octet_string("algorithm-id", NULL, 0),
+        OSSL_PARAM_octet_string("algorithm-id-params", NULL, 0),
+        OSSL_PARAM_END
+    };
+    return params;
+}
+
+static int prvBign_get_ctx_params(void *vctx, OSSL_PARAM *params)
+{
+    bign_asym_ctx *ctx = (bign_asym_ctx *)vctx;
+    OSSL_PARAM *p;
+    if (ctx == NULL)
+        return 0;
+
+    p = OSSL_PARAM_locate(params, "algorithm-id");
+    if (p != NULL
+        && !OSSL_PARAM_set_octet_string(
+            p, ctx->aid_len == 0 ? NULL : ctx->aid_buf, ctx->aid_len))
+        return 0;
+    return 1;
+}
+
 const OSSL_DISPATCH bign_cipher_functions[] = {
     { OSSL_FUNC_ASYM_CIPHER_NEWCTX, (void (*)(void))prvBign_newctx },
     { OSSL_FUNC_ASYM_CIPHER_FREECTX, (void (*)(void))prvBign_freectx },
@@ -140,6 +168,10 @@ const OSSL_DISPATCH bign_cipher_functions[] = {
     { OSSL_FUNC_ASYM_CIPHER_ENCRYPT, (void (*)(void))prvBign_encrypt },
     { OSSL_FUNC_ASYM_CIPHER_DECRYPT_INIT, (void (*)(void))prvBign_init},
     { OSSL_FUNC_ASYM_CIPHER_DECRYPT, (void (*)(void))prvBign_decrypt },
+    { OSSL_FUNC_ASYM_CIPHER_GET_CTX_PARAMS, 
+        (void (*)(void))prvBign_get_ctx_params },
+    { OSSL_FUNC_ASYM_CIPHER_GETTABLE_CTX_PARAMS,
+        (void (*)(void))prvBign_gettable_ctx_params },
     { 0, NULL }
 };
 

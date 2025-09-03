@@ -483,8 +483,7 @@ DISPATCH_BELT_CIPHER(CTR, 256)
 *******************************************************************************
 */
 
-//EVP_CIPH_FLAG_AEAD_CIPHER |
-#define FLAGS_BELT_DWP (\
+#define FLAGS_BELT_DWP ( EVP_CIPH_FLAG_AEAD_CIPHER |\
 	EVP_CIPH_CTRL_INIT | EVP_CIPH_ALWAYS_CALL_INIT | EVP_CIPH_RAND_KEY |\
 	EVP_CIPH_FLAG_CUSTOM_CIPHER | EVP_CIPH_CUSTOM_COPY | EVP_CIPH_CUSTOM_IV |\
 	EVP_CIPH_FLAG_DEFAULT_ASN1)
@@ -532,6 +531,11 @@ static int prvBeltDWP_update(
     belt_dwp_ctx *ctx = (belt_dwp_ctx *)vctx;
     if (ctx == NULL) 
 		return 0;
+	if (!out)
+	{
+		beltDWPStepI(in, inlen, ctx->state);
+		return 0;
+	}
 	// установить защиту
 	if (ctx->encrypt)
 	{
@@ -713,6 +717,11 @@ static int prvBeltCHE_update(
     belt_dwp_ctx *ctx = (belt_dwp_ctx *)vctx;
     if (ctx == NULL) 
 		return 0;
+	if (!out)
+	{
+		beltCHEStepI(in, inlen, ctx->state);
+		return 0;
+	}
 	// установить защиту
 	if (ctx->encrypt)
 	{

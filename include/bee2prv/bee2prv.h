@@ -4,7 +4,7 @@
 \project bee2prv [Provider for bee2 usage in OpenSSL]
 \brief Definitions and interfaces for Bee2prv provider
 \created 2025.07.02
-\version 2025.08.18
+\version 2025.09.02
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -213,18 +213,19 @@ typedef struct bign_key
     (OSSL_KEYMGMT_SELECT_KEYPAIR | OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS)
 
 extern const OSSL_DISPATCH bign_key_functions[];
-
 extern const OSSL_DISPATCH bign_key_encoder_pem_functions[];
 extern const OSSL_DISPATCH bign_key_encoder_der_functions[];
-
 extern const OSSL_DISPATCH bign_key_decoder_functions[];
-
 extern const OSSL_DISPATCH bign_signature_functions[];
-
 extern const OSSL_DISPATCH bign_cipher_functions[];
+extern const OSSL_DISPATCH bign_keyexch_functions[];
+
+int prov_get_capabilities(void *provctx, const char *capability,
+    OSSL_CALLBACK *cb, void *arg);
 
 const char* bign_default_md(int l);
 const char* bign_alg_id(int l);
+int bign_get_aid(unsigned char* oidbuf, const char *alg_name);
 
 // Функции кодирования/декодирования ASN.1
 int evpBign_params2nid(const bign_params* params);

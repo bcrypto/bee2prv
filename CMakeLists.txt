@@ -145,6 +145,8 @@ set(src
   src/bash_cipher.c
   src/bign_sign.c
   src/bign_cipher.c
+  src/bign_kex.c
+  src/bee2tls.c
 )
 
 if(NOT LIB_INSTALL_DIR)

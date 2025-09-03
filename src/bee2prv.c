@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief Registration of Bee2prv provider in OpenSSL
 \created 2025.07.02
-\version 2025.08.18
+\version 2025.09.02
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -63,7 +63,7 @@ static void core_func_dispatch(core_func_table* func, const OSSL_DISPATCH *fns)
 #define SIG_REG(sig, hash, hashname)\
     OBJ_REG(sig ##_with_## hash); \
     prv->core_func.c_core_obj_add_sigid_fn( \
-        core, OID_## sig ##_with_## hash, hashname, "bign-pubkey");
+        core, OID_## sig ##_with_## hash, hashname, "bign");
 
 
 
@@ -74,11 +74,13 @@ static void register_objects(void *provctx, const OSSL_CORE_HANDLE *core)
     OBJ_REG(bash256);
     OBJ_REG(bash384);
     OBJ_REG(bash512);
+    OBJ_REG(bign);
     OBJ_REG(bign_pubkey);
     OBJ_REG(bign_curve256v1);
     OBJ_REG(bign_curve384v1);
     OBJ_REG(bign_curve512v1);
     OBJ_REG(bign_primefield);
+    OBJ_REG(bign_keytransport);
     SIG_REG(bign, hbelt, "belt-hash");
     SIG_REG(bign, bash384, "bash384");
     SIG_REG(bign, bash512, "bash512");
@@ -219,8 +221,14 @@ static const OSSL_ALGORITHM bee2_provider_signatures[] = {
     { NULL, NULL, NULL, NULL }
 };
 
+static const OSSL_ALGORITHM bee2_provider_keyexch[] = {
+    { "bign", "provider=bee2prv", bign_keyexch_functions,
+     "STB 34.101.45 (bign): key exchange"},
+    { NULL, NULL, NULL, NULL }
+};
+
 static const OSSL_ALGORITHM bee2_provider_asym_ciphers[] = {
-    { "bign", "provider=bee2prv", bign_cipher_functions, 
+    { "bign:1.2.112.0.2.0.34.101.45.41", "provider=bee2prv", bign_cipher_functions, 
         "STB 34.101.45 (bign): asymmetric cipher" },
     { NULL, NULL, NULL, NULL }
 };
@@ -300,6 +308,8 @@ static const OSSL_ALGORITHM *bee2_provider_query_operation(
         case OSSL_OP_CIPHER:
             /* Симметричное шифрование */
             return bee2_provider_ciphers; 
+        case OSSL_OP_KEYEXCH:
+            return bee2_provider_keyexch;
         default:
             return NULL; /* Операция не поддерживается */
     }
@@ -318,6 +328,8 @@ static const OSSL_DISPATCH bee2_provider_dispatch_table[] = {
     { OSSL_FUNC_PROVIDER_TEARDOWN, (void (*)(void))bee2_provider_ctx_free },
     { OSSL_FUNC_PROVIDER_QUERY_OPERATION, 
         (void (*)(void))bee2_provider_query_operation },
+    { OSSL_FUNC_PROVIDER_GET_CAPABILITIES,
+        (void (*)(void))prov_get_capabilities },
     { 0, NULL } /* Окончание списка */
 };
 
