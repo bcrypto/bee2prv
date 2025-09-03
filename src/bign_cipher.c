@@ -104,7 +104,7 @@ static int prvBign_encrypt(
 	ret = bignKeyWrap(out, key->params, in, inlen, 0, key->pubkey, 
 		rngStepR, 0) == ERR_OK;
     printf("prvBign_encrypt finish %d\n", ret);
-    for(int i = 0; i < inlen; i++)
+    for(size_t i = 0; i < inlen; i++)
         printf("%02x", out[i]);
     printf("\n");
     return ret;
