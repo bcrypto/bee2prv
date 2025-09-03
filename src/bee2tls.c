@@ -39,33 +39,30 @@ static const TLS_GROUP_CONSTANTS group_list[] = {
     { 0xFE03, 256, TLS1_3_VERSION, 0, -1, -1, 0 },
 };
 
-#define TLS_GROUP_ENTRY(tlsname, realname, algorithm, idx) \
-    { \
-        OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_GROUP_NAME, \
-                               (void*)tlsname, \
-                               sizeof(tlsname)), \
-        OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_GROUP_NAME_INTERNAL, \
-                               (void*)realname, \
-                               sizeof(realname)), \
-        OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_GROUP_ALG, \
-                               (void*)algorithm, \
-                               sizeof(algorithm)), \
-        OSSL_PARAM_uint(OSSL_CAPABILITY_TLS_GROUP_ID, \
-                        (unsigned int *)&group_list[idx].group_id), \
-        OSSL_PARAM_uint(OSSL_CAPABILITY_TLS_GROUP_SECURITY_BITS, \
-                        (unsigned int *)&group_list[idx].secbits), \
-        OSSL_PARAM_int(OSSL_CAPABILITY_TLS_GROUP_MIN_TLS, \
-                        (unsigned int *)&group_list[idx].mintls), \
-        OSSL_PARAM_int(OSSL_CAPABILITY_TLS_GROUP_MAX_TLS, \
-                        (unsigned int *)&group_list[idx].maxtls), \
-        OSSL_PARAM_int(OSSL_CAPABILITY_TLS_GROUP_MIN_DTLS, \
-                        (unsigned int *)&group_list[idx].mindtls), \
-        OSSL_PARAM_int(OSSL_CAPABILITY_TLS_GROUP_MAX_DTLS, \
-                        (unsigned int *)&group_list[idx].maxdtls), \
-        OSSL_PARAM_int(OSSL_CAPABILITY_TLS_GROUP_IS_KEM, \
-                       (unsigned int *)&group_list[idx].is_kem), \
-        OSSL_PARAM_END \
-    }
+#define TLS_GROUP_ENTRY(tlsname, realname, algorithm, idx)          \
+{                                                                   \
+    OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_GROUP_NAME,          \
+        (void*)tlsname, sizeof(tlsname)),                           \
+    OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_GROUP_NAME_INTERNAL, \
+        (void*)realname, sizeof(realname)),                         \
+    OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_GROUP_ALG,           \
+        (void*)algorithm, sizeof(algorithm)),                       \
+    OSSL_PARAM_uint(OSSL_CAPABILITY_TLS_GROUP_ID,                   \
+        (unsigned int *)&group_list[idx].group_id),                 \
+    OSSL_PARAM_uint(OSSL_CAPABILITY_TLS_GROUP_SECURITY_BITS,        \
+        (unsigned int *)&group_list[idx].secbits),                  \
+    OSSL_PARAM_int(OSSL_CAPABILITY_TLS_GROUP_MIN_TLS,               \
+        (unsigned int *)&group_list[idx].mintls),                   \
+    OSSL_PARAM_int(OSSL_CAPABILITY_TLS_GROUP_MAX_TLS,               \
+        (unsigned int *)&group_list[idx].maxtls),                   \
+    OSSL_PARAM_int(OSSL_CAPABILITY_TLS_GROUP_MIN_DTLS,              \
+        (unsigned int *)&group_list[idx].mindtls),                  \
+    OSSL_PARAM_int(OSSL_CAPABILITY_TLS_GROUP_MAX_DTLS,              \
+        (unsigned int *)&group_list[idx].maxdtls),                  \
+    OSSL_PARAM_int(OSSL_CAPABILITY_TLS_GROUP_IS_KEM,                \
+        (unsigned int *)&group_list[idx].is_kem),                   \
+    OSSL_PARAM_END                                                  \
+}
 
 static const OSSL_PARAM param_group_list[][11] = {
     TLS_GROUP_ENTRY("bign-curve256v1", "bign-curve256v1", "bign", 0),
@@ -97,28 +94,28 @@ static const TLS_SIGALG_CONSTANTS sigalg_constants_list[3] = {
     { 0xFE03, 256, TLS1_3_VERSION, 0, -1, -1 },
 };
 
-# define TLS_SIGALG_ENTRY(tlsname, algorithm, oid, idx)                         \
-    {                                                                           \
-        OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_SIGALG_IANA_NAME,            \
-                               (void*)tlsname, sizeof(tlsname)),                \
-        OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_SIGALG_NAME,                 \
-                               (void*)algorithm, sizeof(algorithm)),            \
-        OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_SIGALG_OID,                  \
-                               (void*)oid, sizeof(oid)),                        \
-        OSSL_PARAM_uint(OSSL_CAPABILITY_TLS_SIGALG_CODE_POINT,                  \
-                        (unsigned int *)&sigalg_constants_list[idx].code_point),\
-        OSSL_PARAM_uint(OSSL_CAPABILITY_TLS_SIGALG_SECURITY_BITS,               \
-                        (unsigned int *)&sigalg_constants_list[idx].sec_bits),  \
-        OSSL_PARAM_int(OSSL_CAPABILITY_TLS_SIGALG_MIN_TLS,                      \
-                       (unsigned int *)&sigalg_constants_list[idx].min_tls),    \
-        OSSL_PARAM_int(OSSL_CAPABILITY_TLS_SIGALG_MAX_TLS,                      \
-                       (unsigned int *)&sigalg_constants_list[idx].max_tls),    \
-        OSSL_PARAM_int(OSSL_CAPABILITY_TLS_SIGALG_MIN_DTLS,                     \
-                       (unsigned int *)&sigalg_constants_list[idx].min_dtls),   \
-        OSSL_PARAM_int(OSSL_CAPABILITY_TLS_SIGALG_MAX_DTLS,                     \
-                       (unsigned int *)&sigalg_constants_list[idx].max_dtls),   \
-        OSSL_PARAM_END                                                          \
-    }
+# define TLS_SIGALG_ENTRY(tlsname, algorithm, oid, idx)             \
+{                                                                   \
+    OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_SIGALG_IANA_NAME,    \
+        (void*)tlsname, sizeof(tlsname)),                           \
+    OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_SIGALG_NAME,         \
+        (void*)algorithm, sizeof(algorithm)),                       \
+    OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_SIGALG_OID,          \
+        (void*)oid, sizeof(oid)),                                   \
+    OSSL_PARAM_uint(OSSL_CAPABILITY_TLS_SIGALG_CODE_POINT,          \
+        (unsigned int *)&sigalg_constants_list[idx].code_point),    \
+    OSSL_PARAM_uint(OSSL_CAPABILITY_TLS_SIGALG_SECURITY_BITS,       \
+        (unsigned int *)&sigalg_constants_list[idx].sec_bits),      \
+    OSSL_PARAM_int(OSSL_CAPABILITY_TLS_SIGALG_MIN_TLS,              \
+        (unsigned int *)&sigalg_constants_list[idx].min_tls),       \
+    OSSL_PARAM_int(OSSL_CAPABILITY_TLS_SIGALG_MAX_TLS,              \
+        (unsigned int *)&sigalg_constants_list[idx].max_tls),       \
+    OSSL_PARAM_int(OSSL_CAPABILITY_TLS_SIGALG_MIN_DTLS,             \
+        (unsigned int *)&sigalg_constants_list[idx].min_dtls),      \
+    OSSL_PARAM_int(OSSL_CAPABILITY_TLS_SIGALG_MAX_DTLS,             \
+        (unsigned int *)&sigalg_constants_list[idx].max_dtls),      \
+    OSSL_PARAM_END                                                  \
+}
 
 static const OSSL_PARAM param_sigalg_list[][10] = {
     TLS_SIGALG_ENTRY("bign-with-hbelt", "bign-with-hbelt", 
@@ -138,9 +135,9 @@ static int tls_sigalg_capability(OSSL_CALLBACK *cb, void *arg)
     return 1;
 }
 
-int prov_get_capabilities(void *provctx, const char *capability,
-                               OSSL_CALLBACK *cb, void *arg)
-{
+int prov_get_capabilities(
+    void *provctx, const char *capability, OSSL_CALLBACK *cb, void *arg
+) {
     if (OPENSSL_strcasecmp(capability, "TLS-GROUP") == 0)
         return tls_group_capability(cb, arg);
     if (OPENSSL_strcasecmp(capability, "TLS-SIGALG") == 0)
