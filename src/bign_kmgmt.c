@@ -304,8 +304,8 @@ static int prvBign_gen_set_params(void *genctx, const OSSL_PARAM params[])
         return 0;
     
     // долговременные параметры
-    p = OSSL_PARAM_locate_const(params, "params");
-    if (p != NULL) 
+    p = OSSL_PARAM_locate_const(params, OSSL_PKEY_PARAM_GROUP_NAME);
+    if (p != NULL || ((p = OSSL_PARAM_locate_const(params, "params")) != NULL)) 
     {
         if (p->data_type != OSSL_PARAM_UTF8_STRING || p->data_size > 15) 
         {
@@ -339,7 +339,11 @@ static const OSSL_PARAM *prvBign_gen_settable_params(
 ) {
     static OSSL_PARAM settable[] = 
     {
-        OSSL_PARAM_utf8_string("params", NULL, 0),                         
+        // Имя кривой для поддержки TLS
+        OSSL_PARAM_utf8_string(OSSL_PKEY_PARAM_GROUP_NAME, NULL, 0),
+        // Имя кривой для совместимости с Bee2evp
+        OSSL_PARAM_utf8_string("params", NULL, 0), 
+        // Опции кодирования параметров                        
         OSSL_PARAM_utf8_string("enc_params", NULL, 0),                                                
         OSSL_PARAM_END
     };
