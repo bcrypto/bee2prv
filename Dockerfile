@@ -231,3 +231,9 @@ RUN openssl verify -check_ss_sig -CAfile bign.cert bign.cert
 #  -CAfile bign.cert -out verified_cert.pem -outform pem -purpose any
 
 #RUN cat verified_cert.pem
+
+#RUN OPENSSL_TRACE=HTTP openssl s_server -tls1_3 -rev -key privkey_plain.pem -cert bign.cert 
+
+#RUN OPENSSL_TRACE=HTTP openssl s_client -tls1_3 -cipher TLS-BASH-PRG-AE2561-BASH256
+
+EXPOSE 4433
