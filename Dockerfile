@@ -185,9 +185,6 @@ RUN openssl req -x509 \
 
 RUN cat bign.cert
 
-RUN OPENSSL_TRACE=DECODER openssl cms -encrypt -provider bee2prv \
--in text.txt  -out mail.msg bign.cert
-
 RUN openssl verify -check_ss_sig -CAfile bign.cert bign.cert 
 
 #RUN OPENSSL_TRACE=ENCODER openssl cms -encrypt -provider bee2prv \
