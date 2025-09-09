@@ -4,7 +4,7 @@
 \project bee2prv [Provider for bee2 usage in OpenSSL]
 \brief Objects identifiers for Bee2prv provider
 \created 2025.07.31
-\version 2025.09.03
+\version 2025.09.08
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -59,9 +59,11 @@ extern const char LN_bash512[];
 
 /* bign */
 extern const char OID_bign[];
+#ifndef NID_bign
 extern const char SN_bign[];
 extern const char LN_bign[];
 #define NID_bign OBJ_sn2nid(SN_bign)
+#endif 
 
 /* bign-pubkey */
 extern const char OID_bign_pubkey[];
