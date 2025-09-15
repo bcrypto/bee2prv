@@ -187,6 +187,9 @@ RUN cat bign.cert
 
 RUN openssl verify -check_ss_sig -CAfile bign.cert bign.cert 
 
+RUN openssl ciphers -s -tls1_3 \
+    -ciphersuites "TLS_BASH_PRG_AE2561_BASH256:TLS_BELT_CHE256_BELT_HASH"
+
 #RUN OPENSSL_TRACE=ENCODER openssl cms -encrypt -provider bee2prv \
 # -in text.txt  -print bign.cert
 
@@ -200,8 +203,11 @@ RUN openssl verify -check_ss_sig -CAfile bign.cert bign.cert
 
 #RUN cat verified_cert.pem
 
-#RUN OPENSSL_TRACE=HTTP openssl s_server -tls1_3 -rev -key privkey_plain.pem -cert bign.cert 
+#RUN OPENSSL_TRACE=TLS openssl s_server -tls1_3 -rev -key privkey_plain.pem \
+# -cert bign.cert -ciphersuites "TLS_BASH_PRG_AE2561_BASH256:TLS_BELT_CHE256_BELT_HASH"
 
-#RUN OPENSSL_TRACE=HTTP openssl s_client -tls1_3 -cipher TLS-BASH-PRG-AE2561-BASH256
+#RUN OPENSSL_TRACE=TLS openssl s_client -tls1_3 \
+# -cipher TLS-BASH-PRG-AE2561-BASH256 \
+# -ciphersuites "TLS_BASH_PRG_AE2561_BASH256:TLS_BELT_CHE256_BELT_HASH"
 
 EXPOSE 4433
