@@ -6,7 +6,6 @@ local=${BEE2EVP_INSTALL_DIR:-$build_root/local}
 lib_path=$local/lib
 
 run_bee2prv(){
-  cd $local || exit
   export PATH=$local/bin:$PATH
   export OPENSSL_CONF=$local/openssl.cnf
   export LD_LIBRARY_PATH="$lib_path:${LD_LIBRARY_PATH}"

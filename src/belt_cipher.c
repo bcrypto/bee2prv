@@ -120,6 +120,11 @@ static void prvBelt_freectx(void *vctx) {
     blobClose(blob);
 }
 
+static void* prvBelt_dupctx(void *vctx) {
+	blob_t blob = blobCopy(0, (blob_t)vctx);
+    return blob;
+}
+
 static int prvBelt_final(
 	void *vctx, unsigned char *out, size_t *outlen, size_t outsize
 ) {
@@ -157,6 +162,7 @@ const OSSL_DISPATCH prvBelt## mode ## keylen ##_functions[] = { \
     { OSSL_FUNC_CIPHER_NEWCTX, \
 		(void (*)(void))prvBelt## mode ## keylen ##_newctx }, \
     { OSSL_FUNC_CIPHER_FREECTX, (void (*)(void))prvBelt_freectx }, \
+	{ OSSL_FUNC_CIPHER_DUPCTX, (void (*)(void))prvBelt_dupctx }, \
     { OSSL_FUNC_CIPHER_ENCRYPT_INIT, \
 		(void (*)(void))prvBelt## mode ##_encrypt_init }, \
     { OSSL_FUNC_CIPHER_DECRYPT_INIT, \

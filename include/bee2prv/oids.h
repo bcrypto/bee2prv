@@ -161,6 +161,22 @@ extern const char LN_belt_ecb128[];
 #define NID_belt_ecb128 OBJ_sn2nid(SN_belt_ecb128)
 #endif
 
+/* belt-ecb192 */
+extern const char OID_belt_ecb192[];
+#ifndef NID_belt_ecb192
+extern const char SN_belt_ecb192[];
+extern const char LN_belt_ecb192[];
+#define NID_belt_ecb192 OBJ_sn2nid(SN_belt_ecb192)
+#endif
+
+/* belt-ecb256 */
+extern const char OID_belt_ecb256[];
+#ifndef NID_belt_ecb256
+extern const char SN_belt_ecb256[];
+extern const char LN_belt_ecb256[];
+#define NID_belt_ecb256 OBJ_sn2nid(SN_belt_ecb256)
+#endif
+
 #ifdef __cplusplus
 } /* extern "C" */
 #endif
