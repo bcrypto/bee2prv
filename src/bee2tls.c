@@ -110,10 +110,6 @@ static const TLS_SIGALG_CONSTANTS sigalg_constants_list[3] = {
         (unsigned int *)&sigalg_constants_list[idx].min_tls),       \
     OSSL_PARAM_int(OSSL_CAPABILITY_TLS_SIGALG_MAX_TLS,              \
         (unsigned int *)&sigalg_constants_list[idx].max_tls),       \
-    OSSL_PARAM_int(OSSL_CAPABILITY_TLS_SIGALG_MIN_DTLS,             \
-        (unsigned int *)&sigalg_constants_list[idx].min_dtls),      \
-    OSSL_PARAM_int(OSSL_CAPABILITY_TLS_SIGALG_MAX_DTLS,             \
-        (unsigned int *)&sigalg_constants_list[idx].max_dtls),      \
     OSSL_PARAM_END                                                  \
 }
 
