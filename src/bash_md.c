@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Bash hashing algorithm (bash) for Bee2prv provider
 \created 2025.07.02
-\version 2025.07.02
+\version 2025.12.02
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -65,7 +65,6 @@ static int prvBash_final(
 	bash_ctx* ctx = (bash_ctx*) vctx;
     if (ctx == NULL) 
 		return 0;
-
     if (outsize < ctx->md_len) return 0;  
 	bashHashStepG(out, ctx->md_len, ctx->state);
     *outlen = ctx->md_len;
@@ -96,7 +95,7 @@ static void* prvBash256_newctx(void *provctx)
 
 static int prvBash256_get_params(OSSL_PARAM params[]) 
 {
-    return md_get_params(params, 32, 32, EVP_MD_FLAG_DIGALGID_NULL);
+    return md_get_params(params, 128, 32, EVP_MD_FLAG_DIGALGID_NULL);
 }
 
 /*
@@ -111,7 +110,7 @@ static void* prvBash384_newctx(void *provctx)
 
 static int prvBash384_get_params(OSSL_PARAM params[]) 
 {
-    return md_get_params(params, 48, 48, EVP_MD_FLAG_DIGALGID_NULL);
+    return md_get_params(params, 96, 48, EVP_MD_FLAG_DIGALGID_NULL);
 }
 
 /*

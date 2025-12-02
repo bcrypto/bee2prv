@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Belt ciphers for Bee2prv provider
 \created 2025.08.04
-\version 2025.08.07
+\version 2025.12.01
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -536,7 +536,7 @@ static int prvBeltDWP_update(
 	if (!out)
 	{
 		beltDWPStepI(in, inlen, ctx->state);
-		return 0;
+		return 1;
 	}
 	// установить защиту
 	if (ctx->encrypt)
@@ -722,7 +722,7 @@ static int prvBeltCHE_update(
 	if (!out)
 	{
 		beltCHEStepI(in, inlen, ctx->state);
-		return 0;
+		return 1;
 	}
 	// установить защиту
 	if (ctx->encrypt)
