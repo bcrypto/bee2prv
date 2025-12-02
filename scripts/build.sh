@@ -10,8 +10,36 @@ local=${BEE2EVP_INSTALL_DIR:-$build_root/local}
 lib_path=$local/lib
 bee2prv=$(cd $scripts_dir/.. && pwd)
 build_bee2prv=$bee2prv/build
-lib_name=libbee2prv.dylib
 build_type=Debug
+
+system_opt(){
+  ossl_config=""
+  lib_name=libbee2prv.so
+
+  os_name=$(uname -s)
+  arch=$(uname -m)
+
+  echo "System detection: OS=$os_name, Arch=$arch"
+    
+  case "$os_name" in
+    Linux)
+      # Linux distribution detection
+      ;;
+    Darwin)
+      # macOS detection
+      lib_name=libbee2prv.dylib
+      ;;
+    CYGWIN*|MINGW*|MSYS*)
+      # Windows via Cygwin/MSYS2/MinGW
+      lib_name=msys-bee2prv-1.0.dll
+      ;;
+    *)
+      # Fallback for unknown systems      
+      echo "Unknown system. Default settings are used."
+      ;;
+  esac
+}
+system_opt
 
 build_bee2prv(){
   echo "[-] build bee2prv"
