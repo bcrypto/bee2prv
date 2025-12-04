@@ -16,6 +16,7 @@
 
 #include <openssl/core.h>
 #include <openssl/core_dispatch.h>
+#include <openssl/evp.h>
 #include <openssl/provider.h>
 #include <openssl/err.h>
 #include <openssl/types.h>
@@ -74,6 +75,7 @@ static void register_objects(void *provctx, const OSSL_CORE_HANDLE *core)
     OBJ_REG(bash256);
     OBJ_REG(bash384);
     OBJ_REG(bash512);
+    OBJ_REG(belt_hmac);
     OBJ_REG(bign);
     OBJ_REG(bign_pubkey);
     OBJ_REG(bign_curve256v1);
@@ -84,6 +86,12 @@ static void register_objects(void *provctx, const OSSL_CORE_HANDLE *core)
     SIG_REG(bign, hbelt, "belt-hash");
     SIG_REG(bign, bash384, "bash384");
     SIG_REG(bign, bash512, "bash512");
+    // связать belt-pbkdf + belt-hmac
+	EVP_PBE_alg_add_type(EVP_PBE_TYPE_PRF,
+        NID_belt_hmac,
+        -1,
+        NID_belt_hash,
+        evpBeltPBKDF_keyivgen);
 }
 
 /* Инициализация провайдера */

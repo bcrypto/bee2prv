@@ -268,6 +268,14 @@ extern const OSSL_DISPATCH prvBashPrgAE1922_functions[];
 extern const OSSL_DISPATCH prvBashPrgAE2561_functions[];
 extern const OSSL_DISPATCH prvBashPrgAE2562_functions[];
 
+int evpBeltPBKDF_keyivgen(EVP_CIPHER_CTX* ctx,
+	const char* pass,
+	int passlen,
+	ASN1_TYPE* param,
+	const EVP_CIPHER* c,
+	const EVP_MD* md,
+	int en_de);
+
 #endif // OPENSSL_VERSION_MAJOR >= 3
 
 #ifdef __cplusplus

@@ -177,6 +177,14 @@ extern const char LN_belt_ecb256[];
 #define NID_belt_ecb256 OBJ_sn2nid(SN_belt_ecb256)
 #endif
 
+/* belt-hmac (hmac-hbelt) */
+extern const char OID_belt_hmac[];
+#ifndef NID_belt_hmac
+extern const char SN_belt_hmac[];
+extern const char LN_belt_hmac[];
+#define NID_belt_hmac OBJ_sn2nid(SN_belt_hmac)
+#endif
+
 #ifdef __cplusplus
 } /* extern "C" */
 #endif
