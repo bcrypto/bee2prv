@@ -134,3 +134,22 @@ const char OID_belt_ecb256[] = "1.2.112.0.2.0.34.101.31.13";
 const char SN_belt_ecb256[] = "belt-ecb256";
 const char LN_belt_ecb256[] = "belt-ecb256";
 #endif 
+
+/* belt_kwp */
+const char OID_belt_kwp128[] = "1.2.112.0.2.0.34.101.31.71";
+#ifndef SN_belt_kwp128
+const char SN_belt_kwp128[] = "belt-kwp128";
+const char LN_belt_kwp128[] = "belt-kwp128";
+#endif 
+
+const char OID_belt_kwp192[] = "1.2.112.0.2.0.34.101.31.72";
+#ifndef SN_belt_kwp192
+const char SN_belt_kwp192[] = "belt-kwp192";
+const char LN_belt_kwp192[] = "belt-kwp192";
+#endif 
+
+const char OID_belt_kwp256[] = "1.2.112.0.2.0.34.101.31.73";
+#ifndef SN_belt_kwp256
+const char SN_belt_kwp256[] = "belt-kwp256";
+const char LN_belt_kwp256[] = "belt-kwp256";
+#endif 

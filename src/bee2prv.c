@@ -76,6 +76,8 @@ static void register_objects(void *provctx, const OSSL_CORE_HANDLE *core)
     OBJ_REG(bash384);
     OBJ_REG(bash512);
     OBJ_REG(belt_hmac);
+    OBJ_REG(belt_kwp256);
+    OBJ_REG(belt_ecb256);
     OBJ_REG(bign);
     OBJ_REG(bign_pubkey);
     OBJ_REG(bign_curve256v1);

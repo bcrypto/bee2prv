@@ -151,7 +151,8 @@ static int prvBign_set_ctx_params(void *vctx, const OSSL_PARAM params[])
 	const OSSL_PARAM *p;
     if (ctx == NULL)
         return 0;
-	p = OSSL_PARAM_locate_const(params, "sig");
+
+    p = OSSL_PARAM_locate_const(params, "sig");
     if (p != NULL) {
         if (strEq(p->data, "deterministic") && ctx->key)
 			ctx->key->flags |= EVP_BIGN_PKEY_SIG_DETERMINISTIC;

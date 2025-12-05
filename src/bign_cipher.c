@@ -82,16 +82,16 @@ static int prvBign_init(void *vctx, void *key, const OSSL_PARAM params[])
     return 1;
 }
 
-static int prvBign_encrypt(
-    void *vctx, unsigned char *out, size_t *outlen, size_t outsize,
-    const unsigned char *in, size_t inlen
-) {
+static int prvBign_encrypt(void *vctx, unsigned char *out, size_t *outlen, 
+    size_t outsize, const unsigned char *in, size_t inlen) 
+{
     bign_asym_ctx *ctx = (bign_asym_ctx *) vctx;
     bign_key* key;
 	// разобрать указатели
-    if (!ctx)
+    if (!ctx) 
         return 0;
-	key = ctx->key;
+	
+    key = ctx->key;
 	ASSERT(memIsValid(key, sizeof(bign_key)));
 	// контроль входных данных и генератора
 	if (inlen < 16 || !outlen || !rngIsValid())
@@ -105,16 +105,16 @@ static int prvBign_encrypt(
 		rngStepR, 0) == ERR_OK;
 }
 
-static int prvBign_decrypt(
-    void *vctx, unsigned char *out, size_t *outlen, size_t outsize,
-    const unsigned char *in, size_t inlen
-) {
+static int prvBign_decrypt(void *vctx, unsigned char *out, size_t *outlen, 
+    size_t outsize, const unsigned char *in, size_t inlen) 
+{
     bign_asym_ctx *ctx = (bign_asym_ctx *) vctx;
     bign_key* key;
 	// разобрать указатели
     if (!ctx)
         return 0;
-	key = ctx->key;
+
+    key = ctx->key;
 	ASSERT(memIsValid(key, sizeof(bign_key)));
 	// контроль входных данных
 	if (inlen < 16 + 16 + key->params->l / 4 || !outlen)
@@ -128,7 +128,8 @@ static int prvBign_decrypt(
 		key->privkey) == ERR_OK;
 }
 
-static const OSSL_PARAM *prvBign_gettable_ctx_params(void *vctx) {
+static const OSSL_PARAM *prvBign_gettable_ctx_params(void *vctx) 
+{
     static const OSSL_PARAM params[] = {
         OSSL_PARAM_octet_string("algorithm-id", NULL, 0),
         OSSL_PARAM_octet_string("algorithm-id-params", NULL, 0),
