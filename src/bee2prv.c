@@ -211,6 +211,8 @@ static const OSSL_ALGORITHM bee2_provider_encoders[] = {
         bign_key_encoder_der_functions, "Encoder for BIGN private key" },
     { "bign", "provider=bee2prv,output=DER,structure=SubjectPublicKeyInfo", 
         bign_key_encoder_der_functions, "Encoder for BIGN public key" },
+    { "bign", "provider=bee2prv,output=TEXT", 
+        bign_key_encoder_text_functions, "Encoder for BIGN keys and params" },
     { NULL, NULL, NULL, NULL }
 };
 

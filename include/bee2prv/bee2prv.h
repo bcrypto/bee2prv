@@ -215,6 +215,7 @@ typedef struct bign_key
 extern const OSSL_DISPATCH bign_key_functions[];
 extern const OSSL_DISPATCH bign_key_encoder_pem_functions[];
 extern const OSSL_DISPATCH bign_key_encoder_der_functions[];
+extern const OSSL_DISPATCH bign_key_encoder_text_functions[];
 extern const OSSL_DISPATCH bign_key_decoder_functions[];
 extern const OSSL_DISPATCH bign_signature_functions[];
 extern const OSSL_DISPATCH bign_cipher_functions[];

@@ -288,6 +288,102 @@ static int bign_key_encoder_pem_encode(
     return ret;
 }
 
+static int evpBign_print_hex(BIO* bp, const void* buf, size_t len)
+{
+	const octet* tmp = (const octet*)buf;
+	while (len--)
+		if (BIO_printf(bp, "%02x", *tmp++) <= 0)
+			return 0;
+	return 1;
+}
+
+static int evpBign_param_print(BIO* bp, const bign_key* key, int indent)
+{
+	int nid;
+	// именованная кривая?
+	nid = evpBign_params2nid(key->params);
+	if (nid)
+	{
+		if (!BIO_indent(bp, indent, 128) ||
+			BIO_printf(bp, "Std Params: %s\n", OBJ_nid2sn(nid)) <= 0)
+			return 0;
+	}
+	else
+	{
+		size_t len = O_OF_B(key->params->l) * 2;
+		if (len != 32 && len != 48 && len != 64 ||
+			!BIO_indent(bp, indent, 128) || BIO_printf(bp, "p:    ") <= 0 ||
+			!evpBign_print_hex(bp, key->params->p, len) ||
+			BIO_printf(bp, "\nq:    ") <= 0 ||
+			!evpBign_print_hex(bp, key->params->q, len) ||
+			BIO_printf(bp, "\na:    ") <= 0 ||
+			!evpBign_print_hex(bp, key->params->a, len) ||
+			BIO_printf(bp, "\nb:    ") <= 0 ||
+			!evpBign_print_hex(bp, key->params->b, len) ||
+			BIO_printf(bp, "\nyG:   ") <= 0 ||
+			!evpBign_print_hex(bp, key->params->yG, len) ||
+			BIO_printf(bp, "\nseed: ") <= 0 ||
+			!evpBign_print_hex(bp, key->params->seed, 8) ||
+			BIO_printf(bp, "\n") <= 0)
+			return 0;
+	}
+	return 1;
+}
+
+static int bign_key_encoder_text_encode(
+    void *vctx, OSSL_CORE_BIO *out, const void *key, const OSSL_PARAM params[], 
+    int selection, OSSL_PASSPHRASE_CALLBACK *pw_cb, void *pw_cbarg
+) {
+    const bign_key *bkey = (const bign_key *)key;
+    bign_encoder_ctx *ctx = (bign_encoder_ctx *)vctx;
+	size_t len = 0;
+	char* buf = 0;
+	size_t buf_len = 0;
+	size_t written = 0;
+    int ret = 0;
+	size_t indent = 0;
+	BIO* bp = BIO_new(BIO_s_mem());
+	if (!bp)
+		goto err;
+
+	if (out == NULL || bkey->params == NULL) {
+        goto err;
+    }
+	len = O_OF_B(bkey->params->l) * 2;
+    if (selection & OSSL_KEYMGMT_SELECT_PRIVATE_KEY) 
+    {
+		if(!BIO_indent(bp, indent, 128) ||
+			BIO_printf(bp, "Privkey: ") <= 0 ||
+			!evpBign_print_hex(bp, bkey->privkey, len) ||
+			BIO_printf(bp, "\n") <= 0)
+		{
+			goto err;
+		}
+    } 
+    else if (selection & OSSL_KEYMGMT_SELECT_PUBLIC_KEY) 
+    {
+		if(!BIO_indent(bp, indent, 128) ||
+			BIO_printf(bp, "Pubkey: ") <= 0 ||
+			!evpBign_print_hex(bp, bkey->pubkey, len * 2) ||
+			BIO_printf(bp, "\n") <= 0)
+		{
+			goto err;
+		}   
+    }  
+    else if (selection & OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS) 
+    {
+		if(!evpBign_param_print(bp, bkey, indent))
+			goto err;
+	}
+
+	buf_len = BIO_get_mem_data(bp, &buf);
+	if(ctx->prv->core_func.c_bio_write_ex(out, buf, buf_len, &written))
+		ret = 1;
+err:
+	BIO_free(bp);
+    return ret;
+}
+
 static const OSSL_PARAM *bign_key_encoder_settable_ctx_params(void *provctx) {
     static const OSSL_PARAM params[] = {
         OSSL_PARAM_int("save-parameters", NULL), 
@@ -335,6 +431,20 @@ const OSSL_DISPATCH bign_key_encoder_pem_functions[] = {
     { OSSL_FUNC_ENCODER_DOES_SELECTION, 
         (void (*)(void))bign_key_encoder_does_selection },
     { OSSL_FUNC_ENCODER_ENCODE, (void (*)(void))bign_key_encoder_pem_encode },
+    { OSSL_FUNC_ENCODER_SETTABLE_CTX_PARAMS, 
+        (void (*)(void))bign_key_encoder_settable_ctx_params },
+    { OSSL_FUNC_ENCODER_SET_CTX_PARAMS, 
+        (void (*)(void))bign_key_encoder_set_ctx_params },
+    { 0, NULL }
+};
+
+/* Dispatch table for the encoder functions */
+const OSSL_DISPATCH bign_key_encoder_text_functions[] = {
+    { OSSL_FUNC_ENCODER_NEWCTX, (void (*)(void))bign_key_encoder_newctx },
+    { OSSL_FUNC_ENCODER_FREECTX, (void (*)(void))bign_key_encoder_freectx },
+    { OSSL_FUNC_ENCODER_DOES_SELECTION, 
+        (void (*)(void))bign_key_encoder_does_selection },
+    { OSSL_FUNC_ENCODER_ENCODE, (void (*)(void))bign_key_encoder_text_encode },
     { OSSL_FUNC_ENCODER_SETTABLE_CTX_PARAMS, 
         (void (*)(void))bign_key_encoder_settable_ctx_params },
     { OSSL_FUNC_ENCODER_SET_CTX_PARAMS, 
