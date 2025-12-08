@@ -18,6 +18,7 @@
 #include <openssl/asn1.h>
 #include <openssl/asn1t.h>
 #include <openssl/core_object.h>
+#include <openssl/core_names.h>
 #include <openssl/evp.h>
 #include <openssl/err.h>
 #include <openssl/params.h>
@@ -33,6 +34,67 @@
 только в PEM, поэтому необходим их декодер только из формата PEM.
 Для стандартных структур реализованы декодеры из DER.
 */
+
+/*
+*******************************************************************************
+Общие функции кодера и декодера
+*******************************************************************************
+*/
+void *bign_key_coder_newctx(void *provctx) 
+{
+    bign_coder_ctx *ctx = blobCreate(sizeof(bign_coder_ctx));
+    if (ctx == NULL) {
+        return NULL;
+    }
+    ctx->prv = provctx;
+    ctx->save_parameters = 1;
+	memSetZero(ctx->cipher, sizeof(ctx->cipher));
+    return ctx;
+}
+
+void bign_key_coder_freectx(void *vctx) 
+{
+    bign_coder_ctx *ctx = (bign_coder_ctx *)vctx;
+    if (ctx) {
+        blobClose(ctx);
+    }
+}
+
+int bign_key_coder_does_selection(void *vctx, int selection) 
+{ 
+	return (selection & BIGN_POSSIBLE_SELECTIONS) ? 1 : 0;
+}
+
+
+const OSSL_PARAM *bign_key_coder_settable_ctx_params(void *provctx) 
+{
+    static const OSSL_PARAM params[] = {
+        OSSL_PARAM_int(OSSL_ENCODER_PARAM_SAVE_PARAMETERS, NULL),
+		OSSL_PARAM_utf8_string(OSSL_ENCODER_PARAM_CIPHER, NULL, 0), 
+        OSSL_PARAM_END
+    };
+    return params;
+}
+
+int bign_key_coder_set_ctx_params(void *vctx, const OSSL_PARAM params[]) 
+{
+    const OSSL_PARAM *p;
+
+    bign_coder_ctx *ctx = (bign_coder_ctx *)vctx;
+	p = OSSL_PARAM_locate_const(params, OSSL_ENCODER_PARAM_SAVE_PARAMETERS);
+    if (p != NULL) {
+        if (!OSSL_PARAM_get_int(p, &ctx->save_parameters))
+            return 0;
+    }
+	p = OSSL_PARAM_locate_const(params, OSSL_ENCODER_PARAM_CIPHER);
+	if (p != NULL) {
+    	if (p->data_type != OSSL_PARAM_UTF8_STRING || p->data_size > 30) 
+            return 0;
+        memCopy(ctx->cipher, p->data, p->data_size);
+        ctx->cipher[p->data_size] = 0;
+	}
+    return 1;
+}
 
 /*
 *******************************************************************************
@@ -194,41 +256,11 @@ static X509_PUBKEY *d2i_X509_PUBKEY_INTERNAL(
 *******************************************************************************
 */
 
-typedef struct 
-{
-	int save_parameters;
-    bee2_prv_ctx* prv;
-} bign_decoder_ctx;
-
-static void *bign_key_decoder_newctx(void *provctx) 
-{
-    bign_decoder_ctx *ctx = blobCreate(sizeof(bign_decoder_ctx));
-    if (ctx == NULL) {
-        return NULL;
-    }
-    ctx->prv = provctx;
-    ctx->save_parameters = 1;
-    return ctx;
-}
-
-static void bign_key_decoder_freectx(void *vctx) 
-{
-    bign_decoder_ctx *ctx = (bign_decoder_ctx *)vctx;
-    if (ctx) {
-        blobClose(ctx);
-    }
-}
-
-static int bign_key_decoder_does_selection(void *vctx, int selection) 
-{ 
-	return (selection & BIGN_POSSIBLE_SELECTIONS) ? 1 : 0;
-}
-
 static int bign_key_decoder_decode(void *vctx, OSSL_CORE_BIO *in, 
     int selection, OSSL_CALLBACK *data_cb, void *data_cbarg, 
     OSSL_PASSPHRASE_CALLBACK *pw_cb, void *pw_cbarg
 ) {
-    bign_decoder_ctx *ctx = (bign_decoder_ctx *)vctx;
+    bign_coder_ctx *ctx = (bign_coder_ctx *)vctx;
 	octet buf[PARAM_BUF_SIZE];
 	octet der[PARAM_BUF_SIZE];
 	size_t read = 0;
@@ -308,38 +340,16 @@ err:
     return ret;
 }
 
-/* Settable parameters for the decoder context */
-static const OSSL_PARAM *bign_key_decoder_settable_ctx_params(void *provctx) {
-    static const OSSL_PARAM params[] = {
-        OSSL_PARAM_int("save-parameters", NULL), 
-        OSSL_PARAM_END
-    };
-    return params;
-}
-
-/* Set decoder parameters */
-static int bign_key_decoder_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
-    const OSSL_PARAM *p;
-    bign_decoder_ctx *ctx = (bign_decoder_ctx *)vctx;
-
-	p = OSSL_PARAM_locate_const(params, "save-parameters");
-    if (p != NULL) {
-        if (!OSSL_PARAM_get_int(p, &ctx->save_parameters))
-            return 0;
-    }
-    return 1;
-}
-
 const OSSL_DISPATCH bign_key_decoder_functions[] = {
-    { OSSL_FUNC_DECODER_NEWCTX, (void (*)(void))bign_key_decoder_newctx },
-    { OSSL_FUNC_DECODER_FREECTX, (void (*)(void))bign_key_decoder_freectx },
+    { OSSL_FUNC_DECODER_NEWCTX, (void (*)(void))bign_key_coder_newctx },
+    { OSSL_FUNC_DECODER_FREECTX, (void (*)(void))bign_key_coder_freectx },
     { OSSL_FUNC_DECODER_DECODE, (void (*)(void))bign_key_decoder_decode },
     { OSSL_FUNC_DECODER_SETTABLE_CTX_PARAMS,
-      (void (*)(void))bign_key_decoder_settable_ctx_params },
+      (void (*)(void))bign_key_coder_settable_ctx_params },
     { OSSL_FUNC_DECODER_SET_CTX_PARAMS,
-      (void (*)(void))bign_key_decoder_set_ctx_params },
+      (void (*)(void))bign_key_coder_set_ctx_params },
     { OSSL_FUNC_DECODER_DOES_SELECTION, 
-        (void (*)(void)) bign_key_decoder_does_selection},
+        (void (*)(void)) bign_key_coder_does_selection},
     { 0, NULL }
 };
 

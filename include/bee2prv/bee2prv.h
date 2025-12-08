@@ -213,13 +213,29 @@ typedef struct bign_key
     (OSSL_KEYMGMT_SELECT_KEYPAIR | OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS)
 
 extern const OSSL_DISPATCH bign_key_functions[];
+extern const OSSL_DISPATCH bign_signature_functions[];
+extern const OSSL_DISPATCH bign_cipher_functions[];
+extern const OSSL_DISPATCH bign_keyexch_functions[];
+
+/*
+Общие функции кодера и декодера
+*/
+typedef struct 
+{
+	int save_parameters;
+	char cipher[32];
+    bee2_prv_ctx* prv;
+} bign_coder_ctx;
+void *bign_key_coder_newctx(void *provctx);
+void bign_key_coder_freectx(void *vctx);
+int bign_key_coder_set_ctx_params(void *vctx, const OSSL_PARAM params[]);
+const OSSL_PARAM *bign_key_coder_settable_ctx_params(void *provctx);
+int bign_key_coder_does_selection(void *vctx, int selection);
+
 extern const OSSL_DISPATCH bign_key_encoder_pem_functions[];
 extern const OSSL_DISPATCH bign_key_encoder_der_functions[];
 extern const OSSL_DISPATCH bign_key_encoder_text_functions[];
 extern const OSSL_DISPATCH bign_key_decoder_functions[];
-extern const OSSL_DISPATCH bign_signature_functions[];
-extern const OSSL_DISPATCH bign_cipher_functions[];
-extern const OSSL_DISPATCH bign_keyexch_functions[];
 
 int prov_get_capabilities(void *provctx, const char *capability,
     OSSL_CALLBACK *cb, void *arg);
