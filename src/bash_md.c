@@ -80,6 +80,8 @@ static void prvBash_free(void *vctx)
 static void *prvBash_dupctx(void *vctx) 
 {
 	blob_t blob = blobCopy(0, vctx);
+    bash_ctx* ctx = (bash_ctx*) blob;
+	ctx->state = (void*) blob + sizeof(bash_ctx);
     return (void*)blob;
 }
 
