@@ -315,7 +315,7 @@ static int bign_key_encoder_text_encode(
 	if (!bp)
 		goto err;
 
-	if (out == NULL || bkey->params == NULL) {
+	if (out == NULL || bkey->params->l == 0) {
         goto err;
     }
 	len = O_OF_B(bkey->params->l) * 2;

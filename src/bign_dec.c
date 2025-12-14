@@ -71,6 +71,7 @@ const OSSL_PARAM *bign_key_coder_settable_ctx_params(void *provctx)
     static const OSSL_PARAM params[] = {
         OSSL_PARAM_int(OSSL_ENCODER_PARAM_SAVE_PARAMETERS, NULL),
 		OSSL_PARAM_utf8_string(OSSL_ENCODER_PARAM_CIPHER, NULL, 0), 
+        OSSL_PARAM_utf8_string(OSSL_ENCODER_PARAM_PROPERTIES, NULL, 0),
         OSSL_PARAM_END
     };
     return params;
