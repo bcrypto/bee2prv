@@ -91,6 +91,12 @@ static int prvBashPrgAE_update(
     bash_prg_ctx *ctx = (bash_prg_ctx *)vctx;
     if (ctx == NULL) 
 		return 0;
+	if (out == NULL)
+	{
+		bashPrgAbsorb(in, inlen, ctx->state);
+		*outlen = 0;
+		return 1;
+	}
 	// установить защиту
 	if (ctx->encrypt)
 	{

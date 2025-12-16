@@ -536,6 +536,7 @@ static int prvBeltDWP_update(
 	if (!out)
 	{
 		beltDWPStepI(in, inlen, ctx->state);
+		*outlen = 0;
 		return 1;
 	}
 	// установить защиту
@@ -719,9 +720,10 @@ static int prvBeltCHE_update(
     belt_dwp_ctx *ctx = (belt_dwp_ctx *)vctx;
     if (ctx == NULL) 
 		return 0;
-	if (!out)
+	if (out == NULL)
 	{
 		beltCHEStepI(in, inlen, ctx->state);
+		*outlen = 0;
 		return 1;
 	}
 	// установить защиту
