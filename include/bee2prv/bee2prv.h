@@ -293,6 +293,8 @@ int evpBeltPBKDF_keyivgen(EVP_CIPHER_CTX* ctx,
 	const EVP_MD* md,
 	int en_de);
 
+void print_params(const OSSL_PARAM params[]);
+
 #endif // OPENSSL_VERSION_MAJOR >= 3
 
 #ifdef __cplusplus

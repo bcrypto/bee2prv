@@ -154,6 +154,16 @@ int prvBelt_get_ctx_params(void *vctx, OSSL_PARAM params[])
     return 1;
 }
 
+
+int prvBelt_set_ctx_params(void *vctx, const OSSL_PARAM params[])
+{
+	printf("08-ecb-ctx-set-params start \n");
+	print_params(params);
+//    belt_ctx *ctx = (belt_ctx *)vctx;
+//    const OSSL_PARAM *p;
+    return 1;
+}
+
 #define BELT_NEWCTX(mode, key, iv, oid) \
 static void *prvBelt## mode ## key ##_newctx(void *provctx) { \
 	belt_ctx* ctx = (belt_ctx*) blobCreate( \
@@ -190,6 +200,10 @@ const OSSL_DISPATCH prvBelt## mode ## keylen ##_functions[] = { \
     { OSSL_FUNC_CIPHER_GET_PARAMS, \
 		(void (*)(void))prvBelt## mode ## keylen ##_get_params}, \
     { OSSL_FUNC_CIPHER_GETTABLE_PARAMS, \
+		(void (*)(void))cipher_gettable_params},\
+	{ OSSL_FUNC_CIPHER_SET_CTX_PARAMS, \
+		(void (*)(void))prvBelt_set_ctx_params }, \
+	{ OSSL_FUNC_CIPHER_SETTABLE_CTX_PARAMS, \
 		(void (*)(void))cipher_gettable_params},\
     { 0, NULL } \
 };
