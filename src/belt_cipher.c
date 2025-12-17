@@ -17,8 +17,10 @@
 #include <openssl/evp.h>
 #include <openssl/params.h>
 #include <openssl/proverr.h>
+#include <openssl/core_names.h>
 
 #include "bee2/core/blob.h"
+#include "bee2/core/der.h"
 #include "bee2/core/mem.h"
 #include "bee2/core/rng.h"
 #include "bee2/core/str.h"
@@ -26,7 +28,7 @@
 #include "bee2/crypto/belt.h"
 
 #include "bee2prv/bee2prv.h"
-
+#include "bee2prv/oids.h"
 /*
 *******************************************************************************
 Общие функции для параметров симметричных шифров
@@ -62,6 +64,12 @@ const OSSL_PARAM* cipher_gettable_params(void *provctx)
         ERR_raise(ERR_LIB_PROV, PROV_R_FAILED_TO_SET_PARAMETER); \
         return 0; \
     }
+#define SET_OCTET_PARAM(name, value, len) \
+    p = OSSL_PARAM_locate(params, name); \
+	if (p != NULL && !OSSL_PARAM_set_octet_string(p, value, len)) { \
+        ERR_raise(ERR_LIB_PROV, PROV_R_FAILED_TO_SET_PARAMETER); \
+        return 0; \
+    }
 
 int cipher_get_params(
 	OSSL_PARAM params[], unsigned int mode, uint64_t flags, 
@@ -88,12 +96,13 @@ int cipher_get_params(
 
 static const OSSL_PARAM cipher_ctx_params[] = 
 {                 
-    OSSL_PARAM_size_t("keylen", NULL),                         
-    OSSL_PARAM_size_t("ivlen", NULL),                         
-    OSSL_PARAM_uint("num", NULL),                              
-    OSSL_PARAM_octet_string("iv", NULL, 0),                    
-    OSSL_PARAM_octet_string("updated-iv", NULL, 0),
-	OSSL_PARAM_octet_ptr("tls-mac",  NULL, 0),
+    OSSL_PARAM_size_t(OSSL_CIPHER_PARAM_KEYLEN, NULL),                         
+    OSSL_PARAM_size_t(OSSL_CIPHER_PARAM_IVLEN, NULL),                         
+    OSSL_PARAM_uint(OSSL_CIPHER_PARAM_NUM, NULL),                              
+    OSSL_PARAM_octet_string(OSSL_CIPHER_PARAM_IV, NULL, 0),                    
+    OSSL_PARAM_octet_string(OSSL_CIPHER_PARAM_UPDATED_IV, NULL, 0),
+	OSSL_PARAM_octet_ptr(OSSL_CIPHER_PARAM_TLS_MAC,  NULL, 0),
+	OSSL_PARAM_octet_string(OSSL_CIPHER_PARAM_ALGORITHM_ID_PARAMS, NULL, 0),
     OSSL_PARAM_END                                                             
 };
 
@@ -112,6 +121,8 @@ typedef struct belt_ctx
     int encrypt;            /* 1 = encryption, 0 = decryption */
 	size_t keylen;			/*< длина ключа */ 
 	size_t ivlen;			/*< длина синхропосылки */ 
+	size_t der_len;
+	octet der_oid[24];
 	octet state[];			/*< состояние beltXXX */
 } belt_ctx;
 
@@ -136,18 +147,21 @@ int prvBelt_get_ctx_params(void *vctx, OSSL_PARAM params[])
 {
 	belt_ctx *ctx = (belt_ctx *)vctx;
     OSSL_PARAM *p;
-	SET_SIZE_PARAM("ivlen", ctx->ivlen)
-	SET_SIZE_PARAM("keylen", ctx->keylen)
+	SET_SIZE_PARAM(OSSL_CIPHER_PARAM_IVLEN, ctx->ivlen)
+	SET_SIZE_PARAM(OSSL_CIPHER_PARAM_KEYLEN, ctx->keylen)
+	SET_OCTET_PARAM(OSSL_CIPHER_PARAM_ALGORITHM_ID_PARAMS, 
+		ctx->der_oid, ctx->der_len)
     return 1;
 }
 
-#define BELT_NEWCTX(mode, key, iv) \
+#define BELT_NEWCTX(mode, key, iv, oid) \
 static void *prvBelt## mode ## key ##_newctx(void *provctx) { \
 	belt_ctx* ctx = (belt_ctx*) blobCreate( \
 		sizeof(belt_ctx)+belt## mode ##_keep()); \
 	memSetZero(ctx, sizeof(belt_ctx) + belt## mode ##_keep()); \
 	ctx->keylen = key / 8; \
     ctx->ivlen = iv / 8; \
+	ctx->der_len = derOIDEnc(ctx->der_oid, oid);\
     return ctx; \
 } 
 
@@ -233,7 +247,7 @@ static int prvBeltECB_update(
 Алгоритм belt-ecb-128
 *******************************************************************************
 */
-BELT_NEWCTX(ECB, 128, 0) 
+BELT_NEWCTX(ECB, 128, 0, OID_belt_ecb128) 
 BELT_GET_PARAMS(ECB, 128, 0)
 DISPATCH_BELT_CIPHER(ECB, 128)
 /*
@@ -241,7 +255,7 @@ DISPATCH_BELT_CIPHER(ECB, 128)
 Алгоритм belt-ecb-192
 *******************************************************************************
 */
-BELT_NEWCTX(ECB, 192, 0) 
+BELT_NEWCTX(ECB, 192, 0, OID_belt_ecb192) 
 BELT_GET_PARAMS(ECB, 192, 0)
 DISPATCH_BELT_CIPHER(ECB, 192)
 /*
@@ -249,7 +263,7 @@ DISPATCH_BELT_CIPHER(ECB, 192)
 Алгоритм belt-ecb-256
 *******************************************************************************
 */
-BELT_NEWCTX(ECB, 256, 0) 
+BELT_NEWCTX(ECB, 256, 0, OID_belt_ecb256) 
 BELT_GET_PARAMS(ECB, 256, 0)
 DISPATCH_BELT_CIPHER(ECB, 256)
 
@@ -308,7 +322,7 @@ int prvBeltCBC_update(
 Алгоритм belt-cbc-128
 *******************************************************************************
 */
-BELT_NEWCTX(CBC, 128, 128) 
+BELT_NEWCTX(CBC, 128, 128, OID_belt_cbc128) 
 BELT_GET_PARAMS(CBC, 128, 128)
 DISPATCH_BELT_CIPHER(CBC, 128)
 /*
@@ -316,7 +330,7 @@ DISPATCH_BELT_CIPHER(CBC, 128)
 Алгоритм belt-cbc-192
 *******************************************************************************
 */
-BELT_NEWCTX(CBC, 192, 128) 
+BELT_NEWCTX(CBC, 192, 128, OID_belt_cbc192) 
 BELT_GET_PARAMS(CBC, 192, 128)
 DISPATCH_BELT_CIPHER(CBC, 192)
 /*
@@ -324,7 +338,7 @@ DISPATCH_BELT_CIPHER(CBC, 192)
 Алгоритм belt-cbc-256
 *******************************************************************************
 */
-BELT_NEWCTX(CBC, 256, 128) 
+BELT_NEWCTX(CBC, 256, 128, OID_belt_cbc256) 
 BELT_GET_PARAMS(CBC, 256, 128)
 DISPATCH_BELT_CIPHER(CBC, 256)
 
@@ -383,7 +397,7 @@ int prvBeltCFB_update(
 Алгоритм belt-cfb-128
 *******************************************************************************
 */
-BELT_NEWCTX(CFB, 128, 128) 
+BELT_NEWCTX(CFB, 128, 128, OID_belt_cfb128) 
 BELT_GET_PARAMS(CFB, 128, 128)
 DISPATCH_BELT_CIPHER(CFB, 128)
 /*
@@ -391,7 +405,7 @@ DISPATCH_BELT_CIPHER(CFB, 128)
 Алгоритм belt-cfb-192
 *******************************************************************************
 */
-BELT_NEWCTX(CFB, 192, 128) 
+BELT_NEWCTX(CFB, 192, 128, OID_belt_cfb192) 
 BELT_GET_PARAMS(CFB, 192, 128)
 DISPATCH_BELT_CIPHER(CFB, 192)
 /*
@@ -399,7 +413,7 @@ DISPATCH_BELT_CIPHER(CFB, 192)
 Алгоритм belt-cfb-256
 *******************************************************************************
 */
-BELT_NEWCTX(CFB, 256, 128) 
+BELT_NEWCTX(CFB, 256, 128, OID_belt_cfb256) 
 BELT_GET_PARAMS(CFB, 256, 128)
 DISPATCH_BELT_CIPHER(CFB, 256)
 /*
@@ -459,7 +473,7 @@ int prvBeltCTR_update(
 Алгоритм belt-ctr-128
 *******************************************************************************
 */
-BELT_NEWCTX(CTR, 128, 128)
+BELT_NEWCTX(CTR, 128, 128, OID_belt_ctr128)
 BELT_GET_PARAMS(CTR, 128, 128)
 DISPATCH_BELT_CIPHER(CTR, 128)
 /*
@@ -467,7 +481,7 @@ DISPATCH_BELT_CIPHER(CTR, 128)
 Алгоритм belt-ctr-192
 *******************************************************************************
 */
-BELT_NEWCTX(CTR, 192, 128)
+BELT_NEWCTX(CTR, 192, 128, OID_belt_ctr192)
 BELT_GET_PARAMS(CTR, 192, 128)
 DISPATCH_BELT_CIPHER(CTR, 192)
 /*
@@ -475,7 +489,7 @@ DISPATCH_BELT_CIPHER(CTR, 192)
 Алгоритм belt-ctr-256
 *******************************************************************************
 */
-BELT_NEWCTX(CTR, 256, 128)
+BELT_NEWCTX(CTR, 256, 128, OID_belt_ctr256)
 BELT_GET_PARAMS(CTR, 256, 128)
 DISPATCH_BELT_CIPHER(CTR, 256)
 

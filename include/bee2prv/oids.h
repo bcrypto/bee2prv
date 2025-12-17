@@ -177,6 +177,142 @@ extern const char LN_belt_ecb256[];
 #define NID_belt_ecb256 OBJ_sn2nid(SN_belt_ecb256)
 #endif
 
+/* belt-cbc128 */
+extern const char OID_belt_cbc128[];
+#ifndef NID_belt_cbc128
+extern const char SN_belt_cbc128[];
+extern const char LN_belt_cbc128[];
+#define NID_belt_cbc128 OBJ_sn2nid(SN_belt_cbc128)
+#endif
+
+/* belt-cbc192 */
+extern const char OID_belt_cbc192[];
+#ifndef NID_belt_cbc192
+extern const char SN_belt_cbc192[];
+extern const char LN_belt_cbc192[];
+#define NID_belt_cbc192 OBJ_sn2nid(SN_belt_cbc192)
+#endif
+
+/* belt-cbc256 */
+extern const char OID_belt_cbc256[];
+#ifndef NID_belt_cbc256
+extern const char SN_belt_cbc256[];
+extern const char LN_belt_cbc256[];
+#define NID_belt_cbc256 OBJ_sn2nid(SN_belt_cbc256)
+#endif
+
+/* belt-cfb128 */
+extern const char OID_belt_cfb128[];
+#ifndef NID_belt_cfb128
+extern const char SN_belt_cfb128[];
+extern const char LN_belt_cfb128[];
+#define NID_belt_cfb128 OBJ_sn2nid(SN_belt_cfb128)
+#endif
+
+/* belt-cfb192 */
+extern const char OID_belt_cfb192[];
+#ifndef NID_belt_cfb192
+extern const char SN_belt_cfb192[];
+extern const char LN_belt_cfb192[];
+#define NID_belt_cfb192 OBJ_sn2nid(SN_belt_cfb192)
+#endif
+
+/* belt-cfb256 */
+extern const char OID_belt_cfb256[];
+#ifndef NID_belt_cfb256
+extern const char SN_belt_cfb256[];
+extern const char LN_belt_cfb256[];
+#define NID_belt_cfb256 OBJ_sn2nid(SN_belt_cfb256)
+#endif
+
+/* belt-ctr128 */
+extern const char OID_belt_ctr128[];
+#ifndef NID_belt_ctr128
+extern const char SN_belt_ctr128[];
+extern const char LN_belt_ctr128[];
+#define NID_belt_ctr128 OBJ_sn2nid(SN_belt_ctr128)
+#endif
+
+/* belt-ctr192 */
+extern const char OID_belt_ctr192[];
+#ifndef NID_belt_ctr192
+extern const char SN_belt_ctr192[];
+extern const char LN_belt_ctr192[];
+#define NID_belt_ctr192 OBJ_sn2nid(SN_belt_ctr192)
+#endif
+
+/* belt-ctr256 */
+extern const char OID_belt_ctr256[];
+#ifndef NID_belt_ctr256
+extern const char SN_belt_ctr256[];
+extern const char LN_belt_ctr256[];
+#define NID_belt_ctr256 OBJ_sn2nid(SN_belt_ctr256)
+#endif
+
+/* belt-dwp128 */
+extern const char OID_belt_dwp128[];
+#ifndef NID_belt_dwp128
+extern const char SN_belt_dwp128[];
+extern const char LN_belt_dwp128[];
+#define NID_belt_dwp128 OBJ_sn2nid(SN_belt_dwp128)
+#endif
+
+/* belt-dwp192 */
+extern const char OID_belt_dwp192[];
+#ifndef NID_belt_dwp192
+extern const char SN_belt_dwp192[];
+extern const char LN_belt_dwp192[];
+#define NID_belt_dwp192 OBJ_sn2nid(SN_belt_dwp192)
+#endif
+
+/* belt-dwp256 */
+extern const char OID_belt_dwp256[];
+#ifndef NID_belt_dwp256
+extern const char SN_belt_dwp256[];
+extern const char LN_belt_dwp256[];
+#define NID_belt_dwp256 OBJ_sn2nid(SN_belt_dwp256)
+#endif
+
+/* belt-che128 */
+extern const char OID_belt_che128[];
+#ifndef NID_belt_che128
+extern const char SN_belt_che128[];
+extern const char LN_belt_che128[];
+#define NID_belt_che128 OBJ_sn2nid(SN_belt_che128)
+#endif
+
+/* belt-che192 */
+extern const char OID_belt_che192[];
+#ifndef NID_belt_che192
+extern const char SN_belt_che192[];
+extern const char LN_belt_che192[];
+#define NID_belt_che192 OBJ_sn2nid(SN_belt_che192)
+#endif
+
+/* belt-che256 */
+extern const char OID_belt_che256[];
+#ifndef NID_belt_che256
+extern const char SN_belt_che256[];
+extern const char LN_belt_che256[];
+#define NID_belt_che256 OBJ_sn2nid(SN_belt_che256)
+#endif
+
+/* belt-kwp128 */
+extern const char OID_belt_kwp128[];
+#ifndef NID_belt_kwp128
+extern const char SN_belt_kwp128[];
+extern const char LN_belt_kwp128[];
+#define NID_belt_kwp128 OBJ_sn2nid(SN_belt_kwp128)
+#endif
+
+/* belt-kwp192 */
+extern const char OID_belt_kwp192[];
+#ifndef NID_belt_kwp192
+extern const char SN_belt_kwp192[];
+extern const char LN_belt_kwp192[];
+#define NID_belt_kwp192 OBJ_sn2nid(SN_belt_kwp192)
+#endif
+
 /* belt-kwp256 */
 extern const char OID_belt_kwp256[];
 #ifndef NID_belt_kwp256
