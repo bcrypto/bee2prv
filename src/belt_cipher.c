@@ -13,6 +13,7 @@
 #include <openssl/opensslv.h>
 
 #if OPENSSL_VERSION_MAJOR >= 3
+#include <openssl/core_names.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/params.h>
@@ -104,6 +105,60 @@ const OSSL_PARAM* cipher_gettable_ctx_params(void *ctx, void *provctx)
 
 /*
 *******************************************************************************
+Параметры belt-ecb и belt-kwp кодируются типом NULL (как в bee2evp).
+
+Для этого поддерживается параметр OSSL_CIPHER_PARAM_ALGORITHM_ID_PARAMS:
+если он объявлен, то OpenSSL не применяет к шифру стандартные правила
+кодирования параметров (синхропосылки) в AlgorithmIdentifier.
+*******************************************************************************
+*/
+
+/* до OpenSSL 3.4 параметр назывался так */
+#define ALGORITHM_ID_PARAMS_OLD "alg_id_param"
+
+static const octet der_null[] = {0x05, 0x00};
+
+static const OSSL_PARAM cipher_ctx_params_null[] = 
+{                 
+    OSSL_PARAM_size_t("keylen", NULL),                         
+    OSSL_PARAM_size_t("ivlen", NULL),                         
+    OSSL_PARAM_octet_string(OSSL_CIPHER_PARAM_ALGORITHM_ID_PARAMS, NULL, 0),
+    OSSL_PARAM_octet_string(ALGORITHM_ID_PARAMS_OLD, NULL, 0),
+    OSSL_PARAM_END                                                             
+};
+
+static const OSSL_PARAM* cipher_gettable_ctx_params_null(
+	void *ctx, void *provctx
+) {
+    return cipher_ctx_params_null;
+}
+
+static int cipher_get_params_null(OSSL_PARAM params[])
+{
+    OSSL_PARAM *p;
+	if ((p = OSSL_PARAM_locate(params, OSSL_CIPHER_PARAM_ALGORITHM_ID_PARAMS))
+		&& !OSSL_PARAM_set_octet_string(p, der_null, sizeof(der_null)))
+		return 0;
+	if ((p = OSSL_PARAM_locate(params, ALGORITHM_ID_PARAMS_OLD))
+		&& !OSSL_PARAM_set_octet_string(p, der_null, sizeof(der_null)))
+		return 0;
+	return 1;
+}
+
+/* параметры при декодировании AlgorithmIdentifier: принимаются любые */
+static int cipher_set_params_null(void *vctx, const OSSL_PARAM params[])
+{
+	return 1;
+}
+
+#define NULL_PARAMS_FUNCTIONS \
+    { OSSL_FUNC_CIPHER_SET_CTX_PARAMS, \
+		(void (*)(void))cipher_set_params_null }, \
+    { OSSL_FUNC_CIPHER_SETTABLE_CTX_PARAMS, \
+		(void (*)(void))cipher_gettable_ctx_params_null },
+
+/*
+*******************************************************************************
 Алгоритмы belt
 *******************************************************************************
 */
@@ -112,6 +167,7 @@ typedef struct belt_ctx
     int encrypt;            /* 1 = encryption, 0 = decryption */
 	size_t keylen;			/*< длина ключа */ 
 	size_t ivlen;			/*< длина синхропосылки */ 
+	octet iv[16];			/*< синхропосылка */
 	octet state[];			/*< состояние beltXXX */
 } belt_ctx;
 
@@ -138,6 +194,12 @@ int prvBelt_get_ctx_params(void *vctx, OSSL_PARAM params[])
     OSSL_PARAM *p;
 	SET_SIZE_PARAM("ivlen", ctx->ivlen)
 	SET_SIZE_PARAM("keylen", ctx->keylen)
+	// синхропосылка: копией или указателем (EVP_CIPHER_CTX_original_iv())
+	p = OSSL_PARAM_locate(params, "iv");
+	if (p != NULL && !(p->data_type == OSSL_PARAM_OCTET_PTR ?
+			OSSL_PARAM_set_octet_ptr(p, ctx->iv, ctx->ivlen) :
+			OSSL_PARAM_set_octet_string(p, ctx->iv, ctx->ivlen)))
+		return 0;
     return 1;
 }
 
@@ -158,6 +220,9 @@ static int prvBelt## mode ## key ##_get_params(OSSL_PARAM params[]) { \
 }
 
 #define DISPATCH_BELT_CIPHER(mode, keylen) \
+	DISPATCH_BELT_CIPHER_EX(mode, keylen, cipher_gettable_ctx_params, )
+
+#define DISPATCH_BELT_CIPHER_EX(mode, keylen, gettable_ctx, extra) \
 const OSSL_DISPATCH prvBelt## mode ## keylen ##_functions[] = { \
     { OSSL_FUNC_CIPHER_NEWCTX, \
 		(void (*)(void))prvBelt## mode ## keylen ##_newctx }, \
@@ -170,13 +235,14 @@ const OSSL_DISPATCH prvBelt## mode ## keylen ##_functions[] = { \
     { OSSL_FUNC_CIPHER_UPDATE, (void (*)(void))prvBelt## mode ##_update }, \
     { OSSL_FUNC_CIPHER_FINAL, (void (*)(void))prvBelt## mode ##_final }, \
     { OSSL_FUNC_CIPHER_GETTABLE_CTX_PARAMS, \
-		(void (*)(void))cipher_gettable_ctx_params }, \
+		(void (*)(void))gettable_ctx }, \
     { OSSL_FUNC_CIPHER_GET_CTX_PARAMS, \
 		(void (*)(void))prvBelt## mode ##_get_ctx_params}, \
     { OSSL_FUNC_CIPHER_GET_PARAMS, \
 		(void (*)(void))prvBelt## mode ## keylen ##_get_params}, \
     { OSSL_FUNC_CIPHER_GETTABLE_PARAMS, \
 		(void (*)(void))cipher_gettable_params},\
+    extra \
     { 0, NULL } \
 };
 
@@ -189,7 +255,15 @@ const OSSL_DISPATCH prvBelt## mode ## keylen ##_functions[] = { \
 #define FLAGS_BELT_ECB (EVP_CIPH_ECB_MODE |\
 	EVP_CIPH_CTRL_INIT | EVP_CIPH_RAND_KEY | EVP_CIPH_CUSTOM_COPY)
 
-#define prvBeltECB_get_ctx_params prvBelt_get_ctx_params
+static int prvBeltECB_get_ctx_params(void *vctx, OSSL_PARAM params[])
+{
+	return prvBelt_get_ctx_params(vctx, params) &&
+		cipher_get_params_null(params);
+}
+
+#define DISPATCH_BELT_ECB(keylen) \
+	DISPATCH_BELT_CIPHER_EX(ECB, keylen, cipher_gettable_ctx_params_null, \
+		NULL_PARAMS_FUNCTIONS)
 #define prvBeltECB_final prvBelt_final
 
 static int prvBeltECB_encrypt_init(
@@ -235,7 +309,7 @@ static int prvBeltECB_update(
 */
 BELT_NEWCTX(ECB, 128, 0) 
 BELT_GET_PARAMS(ECB, 128, 0)
-DISPATCH_BELT_CIPHER(ECB, 128)
+DISPATCH_BELT_ECB(128)
 /*
 *******************************************************************************
 Алгоритм belt-ecb-192
@@ -243,7 +317,7 @@ DISPATCH_BELT_CIPHER(ECB, 128)
 */
 BELT_NEWCTX(ECB, 192, 0) 
 BELT_GET_PARAMS(ECB, 192, 0)
-DISPATCH_BELT_CIPHER(ECB, 192)
+DISPATCH_BELT_ECB(192)
 /*
 *******************************************************************************
 Алгоритм belt-ecb-256
@@ -251,7 +325,7 @@ DISPATCH_BELT_CIPHER(ECB, 192)
 */
 BELT_NEWCTX(ECB, 256, 0) 
 BELT_GET_PARAMS(ECB, 256, 0)
-DISPATCH_BELT_CIPHER(ECB, 256)
+DISPATCH_BELT_ECB(256)
 
 /*
 *******************************************************************************
@@ -271,8 +345,10 @@ int prvBeltCBC_encrypt_init(
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
 	belt_ctx *ctx = (belt_ctx *)vctx;
+	if (iv)
+		memCopy(ctx->iv, iv, ctx->ivlen);
 	if (key)
-		beltCBCStart(ctx->state, key, keylen, iv);
+		beltCBCStart(ctx->state, key, keylen, ctx->iv);
 	ctx->encrypt = 1;
     return 1;
 }
@@ -282,8 +358,10 @@ int prvBeltCBC_decrypt_init(
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
 	belt_ctx *ctx = (belt_ctx *)vctx;
+	if (iv)
+		memCopy(ctx->iv, iv, ctx->ivlen);
 	if (key)
-		beltCBCStart(ctx->state, key, keylen, iv);
+		beltCBCStart(ctx->state, key, keylen, ctx->iv);
 	ctx->encrypt = 0;
 	return 1;
 }
@@ -346,8 +424,10 @@ int prvBeltCFB_encrypt_init(
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
 	belt_ctx *ctx = (belt_ctx *)vctx;
+	if (iv)
+		memCopy(ctx->iv, iv, ctx->ivlen);
 	if (key)
-		beltCFBStart(ctx->state, key, keylen, iv);
+		beltCFBStart(ctx->state, key, keylen, ctx->iv);
 	ctx->encrypt = 1;
     return 1;
 }
@@ -357,8 +437,10 @@ int prvBeltCFB_decrypt_init(
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
 	belt_ctx *ctx = (belt_ctx *)vctx;
+	if (iv)
+		memCopy(ctx->iv, iv, ctx->ivlen);
 	if (key)
-		beltCFBStart(ctx->state, key, keylen, iv);
+		beltCFBStart(ctx->state, key, keylen, ctx->iv);
 	ctx->encrypt = 0;
 	return 1;
 }
@@ -422,8 +504,10 @@ int prvBeltCTR_encrypt_init(
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
 	belt_ctx *ctx = (belt_ctx *)vctx;
+	if (iv)
+		memCopy(ctx->iv, iv, ctx->ivlen);
 	if (key)
-		beltCTRStart(ctx->state, key, keylen, iv);
+		beltCTRStart(ctx->state, key, keylen, ctx->iv);
 	ctx->encrypt = 1;
     return 1;
 }
@@ -433,8 +517,10 @@ int prvBeltCTR_decrypt_init(
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
 	belt_ctx *ctx = (belt_ctx *)vctx;
+	if (iv)
+		memCopy(ctx->iv, iv, ctx->ivlen);
 	if (key)
-		beltCTRStart(ctx->state, key, keylen, iv);
+		beltCTRStart(ctx->state, key, keylen, ctx->iv);
 	ctx->encrypt = 0;
 	return 1;
 }
@@ -910,7 +996,7 @@ int prvBeltKWP_get_ctx_params(void *vctx, OSSL_PARAM params[])
     OSSL_PARAM *p;
 	SET_SIZE_PARAM("ivlen", 0)
 	SET_SIZE_PARAM("keylen", ctx->keylen)
-    return 1;
+    return cipher_get_params_null(params);
 }
 /*
 *******************************************************************************
@@ -925,7 +1011,8 @@ static int prvBeltKWP128_get_params(OSSL_PARAM params[])
 }
 
 NEWCTX(belt_kwp_ctx, KWP, 128)
-DISPATCH_BELT_CIPHER(KWP, 128)
+DISPATCH_BELT_CIPHER_EX(KWP, 128, cipher_gettable_ctx_params_null,
+	NULL_PARAMS_FUNCTIONS)
 
 /*
 *******************************************************************************
@@ -940,7 +1027,8 @@ static int prvBeltKWP192_get_params(OSSL_PARAM params[])
 }
 
 NEWCTX(belt_kwp_ctx, KWP, 192)
-DISPATCH_BELT_CIPHER(KWP, 192)
+DISPATCH_BELT_CIPHER_EX(KWP, 192, cipher_gettable_ctx_params_null,
+	NULL_PARAMS_FUNCTIONS)
 /*
 *******************************************************************************
 Алгоритм belt-kwp-256
@@ -954,6 +1042,7 @@ static int prvBeltKWP256_get_params(OSSL_PARAM params[])
 }
 
 NEWCTX(belt_kwp_ctx, KWP, 256)
-DISPATCH_BELT_CIPHER(KWP, 256)
+DISPATCH_BELT_CIPHER_EX(KWP, 256, cipher_gettable_ctx_params_null,
+	NULL_PARAMS_FUNCTIONS)
 
 #endif // OPENSSL_VERSION_MAJOR >= 3

@@ -101,6 +101,18 @@ RUN cat pkey_ecb.pem
 
 RUN openssl pkey -in pkey_ecb.pem -check -passin pass:root   
 
+RUN openssl pkey -in privkey_plain.pem -belt-kwp256 -passout pass:root \
+    -out pkey_kwp.pem && grep -q "ENCRYPTED PRIVATE KEY" pkey_kwp.pem
+
+RUN openssl pkey -in pkey_kwp.pem -passin pass:root -out pkey_kwp_dec.pem \
+    && cmp privkey_plain.pem pkey_kwp_dec.pem
+
+# belt-mac256: СТБ 34.101.31, A.17
+RUN echo b194bac80a08f53b366d008e584a5de48504fa9d1bb6c7ac252e72c202fdce0d\
+5be3d61217b96181fe6786ad716b890b | xxd -r -p | openssl mac \
+    -macopt hexkey:e9dee72c8f0c0fa62ddb49f46f73964706075316ed247a3739cba38303a98bf6 \
+    belt-mac256 | grep -q 2DAB59771B4B16D0
+
 #RUN openssl enc -belt-dwp128 -provider bee2prv -in ../.gitmodules \
 #    -out text.bin -K 00112233445566778899AABBCCDDEEFF -iv 00112233445566778899AABBCCDDEEFF
 

@@ -78,6 +78,25 @@ in the directory `/usr/local/{include|bin|lib}`.
 openssl list -providers
 ```
 
+## Algorithms
+
+* Hashing: belt-hash, bash256/384/512; belt-pbkdf.
+* MAC: belt-mac128/192/256, belt-hmac. Available both as `EVP_MAC`
+  (`openssl mac -macopt hexkey:<key> belt-mac256`) and as MAC keys
+  (`openssl dgst -mac belt-hmac -macopt hexkey:<key>`).
+* Encryption: belt-ecb/cbc/cfb/ctr/dwp/che/kwp, bash-prg-ae.
+* TLS editions of ciphers: belt-dwpt, belt-ctrt (TLS 1.2, STB 34.101.65),
+  belt-chet, bash-prg-aet (TLS 1.3, STB 34.101.90). They are used by a
+  patched libssl (see [bee2evp](https://github.com/bcrypto/bee2evp)).
+* bign: keys and parameters (DER/PEM/text), signature, key transport,
+  Diffie-Hellman; bign curves are declared as TLS groups.
+
+Private keys can be protected in PKCS#8 (EncryptedPrivateKeyInfo, PBES2 with
+PBKDF2 on belt-hmac, 10000 iterations):
+```
+openssl pkey -in key.pem -belt-kwp256 -passout pass:<pwd> -out key_enc.pem
+```
+
 ## Build in Docker
 ```
 docker build --progress="plain" -t bcrypto/bee2prv .  

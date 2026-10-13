@@ -235,6 +235,7 @@ static const OSSL_PARAM *prvBign_key_gettable_params(void *provctx)
         OSSL_PARAM_utf8_string(OSSL_PKEY_PARAM_DEFAULT_DIGEST, NULL, 0),
         OSSL_PARAM_utf8_string(OSSL_PKEY_PARAM_MANDATORY_DIGEST, NULL, 0),
         OSSL_PARAM_utf8_string(OSSL_PKEY_PARAM_GROUP_NAME, NULL, 0),
+        OSSL_PARAM_octet_string(OSSL_PKEY_PARAM_ENCODED_PUBLIC_KEY, NULL, 0),
         OSSL_PARAM_END
     };
     return params;
@@ -267,7 +268,40 @@ static int prvBign_key_get_params(void *keydata, OSSL_PARAM params[])
     if (((p = OSSL_PARAM_locate(params, OSSL_PKEY_PARAM_GROUP_NAME)) != NULL)
         && !OSSL_PARAM_set_utf8_string(p, bign_alg_curve(l)))
         return 0; 
+    // открытый ключ для TLS (key_share)
+    if ((p = OSSL_PARAM_locate(params, OSSL_PKEY_PARAM_ENCODED_PUBLIC_KEY))
+        != NULL && (memIsZero(key->pubkey, sizeof(key->pubkey)) ||
+            !OSSL_PARAM_set_octet_string(p, key->pubkey, (size_t)l / 2)))
+        return 0;
     return 1;
+}
+
+/* Открытый ключ партнера (TLS, key_share): параметры уже заданы группой */
+static int prvBign_key_set_params(void *keydata, const OSSL_PARAM params[])
+{
+    bign_key *key = (bign_key *)keydata;
+    const OSSL_PARAM *p;
+    size_t l;
+    p = OSSL_PARAM_locate_const(params, OSSL_PKEY_PARAM_ENCODED_PUBLIC_KEY);
+    if (p == NULL)
+        return 1;
+    l = key->params->l;
+    if ((l != 128 && l != 192 && l != 256) ||
+        p->data_type != OSSL_PARAM_OCTET_STRING || p->data_size != l / 2 ||
+        bignPubkeyVal(key->params, p->data) != ERR_OK)
+        return 0;
+    memCopy(key->pubkey, p->data, l / 2);
+    return 1;
+}
+
+static const OSSL_PARAM *prvBign_key_settable_params(void *provctx) 
+{
+    static const OSSL_PARAM params[] = 
+    {
+        OSSL_PARAM_octet_string(OSSL_PKEY_PARAM_ENCODED_PUBLIC_KEY, NULL, 0),
+        OSSL_PARAM_END
+    };
+    return params;
 }
 
 /*
@@ -438,6 +472,9 @@ const OSSL_DISPATCH bign_key_functions[] =
     { OSSL_FUNC_KEYMGMT_GET_PARAMS, (void (*)(void))prvBign_key_get_params },
     { OSSL_FUNC_KEYMGMT_GETTABLE_PARAMS, 
         (void (*)(void))prvBign_key_gettable_params },
+    { OSSL_FUNC_KEYMGMT_SET_PARAMS, (void (*)(void))prvBign_key_set_params },
+    { OSSL_FUNC_KEYMGMT_SETTABLE_PARAMS, 
+        (void (*)(void))prvBign_key_settable_params },
     { OSSL_FUNC_KEYMGMT_GEN_INIT, (void (*)(void))prvBign_gen_init },
     { OSSL_FUNC_KEYMGMT_GEN_SET_TEMPLATE, 
         (void (*)(void))prvBign_gen_set_template },
