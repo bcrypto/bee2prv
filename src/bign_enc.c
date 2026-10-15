@@ -16,8 +16,10 @@
 
 #include <string.h>
 
+#include <openssl/core_names.h>
 #include <openssl/evp.h>
 #include <openssl/params.h>
+#include <openssl/pkcs12.h>
 #include <openssl/x509.h>
 
 #include "bee2/core/b64.h"
@@ -25,6 +27,7 @@
 #include "bee2/core/err.h"
 #include "bee2/core/hex.h"
 #include "bee2/core/mem.h"
+#include "bee2/core/rng.h"
 #include "bee2/core/str.h"
 #include "bee2/core/util.h"
 #include "bee2prv/bee2prv.h"
@@ -56,8 +59,7 @@ static int bign_pub_encode0(void** params, int* params_type,
 			OPENSSL_free(out);
 			return 0;
 		}
-		str->data = out;
-		str->length = out_len;
+		ASN1_STRING_set0(str, out, out_len);
 		*params = str;
 		*params_type = V_ASN1_SEQUENCE;
 	}
@@ -139,6 +141,7 @@ typedef struct
 {
 	int save_parameters;
     bee2_prv_ctx* prv;
+    EVP_CIPHER* cipher;     /* шифр защиты личного ключа */
 } bign_encoder_ctx;
 
 static void *bign_key_encoder_newctx(void *provctx) 
@@ -156,6 +159,7 @@ static void bign_key_encoder_freectx(void *vctx)
 {
     bign_encoder_ctx *ctx = (bign_encoder_ctx *)vctx;
     if (ctx) {
+        EVP_CIPHER_free(ctx->cipher);
         blobClose(ctx);
     }
 }
@@ -166,10 +170,101 @@ static int bign_key_encoder_does_selection(void *vctx, int selection)
 }
 
 
-static size_t bign_key_encode_der(
-    octet** out, const bign_key *pkey, int selection
+/*
+*******************************************************************************
+Защита личного ключа (EncryptedPrivateKeyInfo)
+
+Используется PBES2: PBKDF2 на основе belt-hmac (СТБ 34.101.45, приложение Е)
+с числом итераций 10000 и шифр, заданный параметром кодера
+OSSL_ENCODER_PARAM_CIPHER (openssl pkey -belt-kwp256 -passout ...).
+
+Функция PKCS5_pbe2_set_iv_ex() не подходит: она требует
+EVP_CIPHER_get_type(), а для шифров провайдера тип не определен.
+Поэтому идентификатор шифра ищется среди его имен.
+*******************************************************************************
+*/
+
+#define BIGN_PBE_ITER 10000
+
+static void bign_name_to_nid(const char* name, void* data)
+{
+	int* nid = (int*)data;
+	if (*nid == NID_undef)
+		*nid = OBJ_txt2nid(name);
+}
+
+static X509_ALGOR* bign_pbe2(const EVP_CIPHER* cipher, OSSL_LIB_CTX* libctx)
+{
+	X509_ALGOR* ret = 0;
+	PBE2PARAM* pbe2 = PBE2PARAM_new();
+	EVP_CIPHER_CTX* cctx = EVP_CIPHER_CTX_new();
+	int iv_len = EVP_CIPHER_get_iv_length(cipher);
+	octet iv[EVP_MAX_IV_LENGTH];
+	int nid = NID_undef;
+	EVP_CIPHER_names_do_all(cipher, bign_name_to_nid, &nid);
+	if (!pbe2 || !cctx || nid == NID_undef || !rngIsValid() ||
+		iv_len < 0 || iv_len > EVP_MAX_IV_LENGTH)
+		goto end;
+	// шифр и его параметры (синхропосылка)
+	rngStepR(iv, (size_t)iv_len, 0);
+	pbe2->encryption->algorithm = OBJ_nid2obj(nid);
+	if (!(pbe2->encryption->parameter = ASN1_TYPE_new()) ||
+		!EVP_CipherInit_ex(cctx, cipher, 0, 0, iv_len ? iv : 0, 1) ||
+		EVP_CIPHER_param_to_asn1(cctx, pbe2->encryption->parameter) <= 0)
+		goto end;
+	// PBKDF2
+	X509_ALGOR_free(pbe2->keyfunc);
+	if (!(pbe2->keyfunc = PKCS5_pbkdf2_set_ex(BIGN_PBE_ITER, 0, 0,
+			NID_belt_hmac, -1, libctx)))
+		goto end;
+	// PBES2
+	if (!(ret = X509_ALGOR_new()) || !ASN1_TYPE_pack_sequence(
+			ASN1_ITEM_rptr(PBE2PARAM), pbe2, &ret->parameter))
+	{
+		X509_ALGOR_free(ret), ret = 0;
+		goto end;
+	}
+	ret->algorithm = OBJ_nid2obj(NID_pbes2);
+end:
+	EVP_CIPHER_CTX_free(cctx);
+	PBE2PARAM_free(pbe2);
+	return ret;
+}
+
+static int bign_epki_encode(octet** out, bign_encoder_ctx* ctx,
+	PKCS8_PRIV_KEY_INFO* p8, OSSL_PASSPHRASE_CALLBACK* pw_cb, void* pw_cbarg)
+{
+	OSSL_PARAM pw_params[] = { OSSL_PARAM_END };
+	char pass[1024];
+	size_t pass_len;
+	X509_ALGOR* pbe;
+	X509_SIG* p8e;
+	int len = -1;
+	if (!pw_cb || !pw_cb(pass, sizeof(pass), &pass_len, pw_params, pw_cbarg))
+		return -1;
+	pbe = bign_pbe2(ctx->cipher, ctx->prv->libctx);
+	if (pbe)
+	{
+		p8e = PKCS8_set0_pbe_ex(pass, (int)pass_len, p8, pbe,
+			ctx->prv->libctx, 0);
+		if (p8e)
+		{
+			len = i2d_X509_SIG(p8e, out);
+			X509_SIG_free(p8e);
+		}
+		else
+			X509_ALGOR_free(pbe);
+	}
+	OPENSSL_cleanse(pass, sizeof(pass));
+	return len;
+}
+
+/* *out == 0: буфер выделяется (OPENSSL_malloc), возвращается его длина */
+static int bign_key_encode_der(
+    octet** out, bign_encoder_ctx* ctx, const bign_key *pkey, int selection,
+    OSSL_PASSPHRASE_CALLBACK *pw_cb, void *pw_cbarg
 ) {
-	size_t len = 0;
+	int len = 0;
     PKCS8_PRIV_KEY_INFO* p8 = NULL;
     X509_PUBKEY* pubkey;
 
@@ -182,7 +277,9 @@ static size_t bign_key_encode_der(
         if (p8)
 		{
 			if (bign_priv_encode(p8, pkey)) 
-				len = i2d_PKCS8_PRIV_KEY_INFO(p8, out);
+				len = ctx->cipher ? 
+					bign_epki_encode(out, ctx, p8, pw_cb, pw_cbarg) :
+					i2d_PKCS8_PRIV_KEY_INFO(p8, out);
 			PKCS8_PRIV_KEY_INFO_free(p8);
 		}
     } 
@@ -205,6 +302,11 @@ static size_t bign_key_encode_der(
     return len;
 }
 
+static void bign_der_free(octet* der, int len)
+{
+	if (der)
+		OPENSSL_clear_free(der, len > 0 ? (size_t)len : 0);
+}
 
 static int bign_key_encoder_der_encode(
     void *vctx, OSSL_CORE_BIO *out, const void *key, const OSSL_PARAM params[], 
@@ -212,20 +314,18 @@ static int bign_key_encoder_der_encode(
 ) {
     const bign_key *pkey = (const bign_key *)key;
     bign_encoder_ctx *ctx = (bign_encoder_ctx *)vctx;
-	octet* der;
-	octet* p;
-	size_t len = 0;
+	octet* der = 0;
+	int len;
 	size_t written = 0;
 	int ret = 0;
 	if (out == NULL) {
         return 0;
     }
-	len = bign_key_encode_der(NULL, pkey, selection);
-	p = der = blobCreate(len);
-	if (len == bign_key_encode_der(&p, pkey, selection)
+	len = bign_key_encode_der(&der, ctx, pkey, selection, pw_cb, pw_cbarg);
+	if (len > 0
 		&& ctx->prv->core_func.c_bio_write_ex(out, der, len, &written))
 		ret = 1;
-	blobClose(der);
+	bign_der_free(der, len);
     return ret;
 }
 
@@ -235,8 +335,8 @@ static int bign_key_encoder_pem_encode(
 ) {
     const bign_key *pkey = (const bign_key *)key;
     bign_encoder_ctx *ctx = (bign_encoder_ctx *)vctx;
-	octet* der;
-	octet* p;
+	octet* der = 0;
+	int der_len;
 	size_t len = 0;
 	char* buf = 0;
 	size_t buf_len = 0;
@@ -249,14 +349,19 @@ static int bign_key_encoder_pem_encode(
 	if (out == NULL) {
         return 0;
     }
-	len = bign_key_encode_der(NULL, pkey, selection);
-	p = der = blobCreate(len);
-	if (len != bign_key_encode_der(&p, pkey, selection))
+	der_len = bign_key_encode_der(&der, ctx, pkey, selection, pw_cb, pw_cbarg);
+	if (der_len <= 0)
 	{
-		blobClose(der);
+		bign_der_free(der, der_len);
 		return 0;
 	}
-    if (selection & OSSL_KEYMGMT_SELECT_PRIVATE_KEY) 
+	len = (size_t)der_len;
+    if ((selection & OSSL_KEYMGMT_SELECT_PRIVATE_KEY) && ctx->cipher) 
+    {
+		header = "-----BEGIN ENCRYPTED PRIVATE KEY-----\n";
+		footer = "\n-----END ENCRYPTED PRIVATE KEY-----\n";
+    } 
+    else if (selection & OSSL_KEYMGMT_SELECT_PRIVATE_KEY) 
     {
 		header = "-----BEGIN PRIVATE KEY-----\n";
 		footer = "\n-----END PRIVATE KEY-----\n";
@@ -273,6 +378,11 @@ static int bign_key_encoder_pem_encode(
 	}
 	buf_len = 4 * ((len + 2) / 3) + strLen(header) + strLen(footer) + 1;
 	buf = blobCreate(buf_len);
+	if (!buf)
+	{
+		bign_der_free(der, der_len);
+		return 0;
+	}
 
     strCopy(buf, header);
     walker = buf + strlen(buf);
@@ -280,7 +390,7 @@ static int bign_key_encoder_pem_encode(
     walker = buf + strlen(buf);
     strCopy(walker, footer);
 	len = strlen(buf);
-	blobClose(der);
+	bign_der_free(der, der_len);
 
 	if(ctx->prv->core_func.c_bio_write_ex(out, buf, len, &written))
 		ret = 1;
@@ -387,6 +497,8 @@ err:
 static const OSSL_PARAM *bign_key_encoder_settable_ctx_params(void *provctx) {
     static const OSSL_PARAM params[] = {
         OSSL_PARAM_int("save-parameters", NULL), 
+        OSSL_PARAM_utf8_string(OSSL_ENCODER_PARAM_CIPHER, NULL, 0),
+        OSSL_PARAM_utf8_string(OSSL_ENCODER_PARAM_PROPERTIES, NULL, 0),
         OSSL_PARAM_END
     };
     return params;
@@ -399,6 +511,22 @@ static int bign_key_encoder_set_ctx_params(void *vctx, const OSSL_PARAM params[]
 	p = OSSL_PARAM_locate_const(params, "save-parameters");
     if (p != NULL) {
         if (!OSSL_PARAM_get_int(p, &ctx->save_parameters))
+            return 0;
+    }
+    p = OSSL_PARAM_locate_const(params, OSSL_ENCODER_PARAM_CIPHER);
+    if (p != NULL) {
+        const char* name;
+        const OSSL_PARAM* q;
+        const char* props = NULL;
+        if (!OSSL_PARAM_get_utf8_string_ptr(p, &name))
+            return 0;
+        q = OSSL_PARAM_locate_const(params, OSSL_ENCODER_PARAM_PROPERTIES);
+        if (q != NULL && !OSSL_PARAM_get_utf8_string_ptr(q, &props))
+            return 0;
+        EVP_CIPHER_free(ctx->cipher);
+        ctx->cipher = NULL;
+        if (name != NULL && !(ctx->cipher = 
+                EVP_CIPHER_fetch(ctx->prv->libctx, name, props)))
             return 0;
     }
     return 1;

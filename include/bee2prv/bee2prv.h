@@ -44,6 +44,7 @@ typedef struct
 typedef struct 
 {
     core_func_table core_func;
+    OSSL_LIB_CTX* libctx;   /* дочерний контекст (видит провайдеры ядра) */
 } bee2_prv_ctx;
 
 /*!
@@ -268,6 +269,23 @@ extern const OSSL_DISPATCH prvBashPrgAE1921_functions[];
 extern const OSSL_DISPATCH prvBashPrgAE1922_functions[];
 extern const OSSL_DISPATCH prvBashPrgAE2561_functions[];
 extern const OSSL_DISPATCH prvBashPrgAE2562_functions[];
+
+/* Алгоритмы имитозащиты: EVP_MAC и пары "управление ключами + подпись" */
+#define BELT_MAC_FUNC(name) \
+extern const OSSL_DISPATCH name ## _functions[];\
+extern const OSSL_DISPATCH name ## _keymgmt_functions[];\
+extern const OSSL_DISPATCH name ## _signature_functions[];
+
+BELT_MAC_FUNC(belt_mac128)
+BELT_MAC_FUNC(belt_mac192)
+BELT_MAC_FUNC(belt_mac256)
+BELT_MAC_FUNC(belt_hmac)
+
+/* Редакции шифров для TLS: 1.2 (СТБ 34.101.65), 1.3 (СТБ 34.101.90) */
+extern const OSSL_DISPATCH belt_dwpt_functions[];
+extern const OSSL_DISPATCH belt_ctrt_functions[];
+extern const OSSL_DISPATCH belt_chet_functions[];
+extern const OSSL_DISPATCH bash_prg_aet_functions[];
 
 int evpBeltPBKDF_keyivgen(EVP_CIPHER_CTX* ctx,
 	const char* pass,

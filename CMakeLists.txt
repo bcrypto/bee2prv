@@ -149,6 +149,8 @@ set(src
   src/bign_cipher.c
   src/bign_kex.c
   src/bee2tls.c
+  src/belt_mac.c
+  src/tls_cipher.c
 )
 
 if(NOT LIB_INSTALL_DIR)

@@ -269,7 +269,7 @@ int evpBeltPBKDF_keyivgen(EVP_CIPHER_CTX* ctx,
 	const octet* der;
 	int der_len;
 	PBKDF2PARAM* kdf = 0;
-	octet* salt;
+	const octet* salt;
 	int salt_len;
 	long iter;
 	blob_t key = 0;
@@ -283,8 +283,8 @@ int evpBeltPBKDF_keyivgen(EVP_CIPHER_CTX* ctx,
 	// декодировать параметры
 	if (!param || param->type != V_ASN1_SEQUENCE)
 		return 0;
-	der = param->value.sequence->data;
-	der_len = param->value.sequence->length;
+	der = ASN1_STRING_get0_data(param->value.sequence);
+	der_len = ASN1_STRING_length(param->value.sequence);
 	kdf = d2i_PBKDF2PARAM(0, &der, der_len);
 	if (!kdf)
 		return 0;
@@ -295,17 +295,17 @@ int evpBeltPBKDF_keyivgen(EVP_CIPHER_CTX* ctx,
 		kdf->salt->type != V_ASN1_OCTET_STRING)
 		goto err;
 	// настроить синхропосылку
-	salt = kdf->salt->value.octet_string->data;
-	salt_len = kdf->salt->value.octet_string->length;
+	salt_len = ASN1_STRING_length(kdf->salt->value.octet_string);
 	if (salt_len < 8)
 	{
+		octet buf[8];
 		salt_len = 8;
-		if (!ASN1_OCTET_STRING_set(kdf->salt->value.octet_string, 0, salt_len))
-			goto err;
-		salt = kdf->salt->value.octet_string->data;
-		if (RAND_bytes(salt, salt_len) < 0)
+		if (RAND_bytes(buf, salt_len) <= 0 ||
+			!ASN1_OCTET_STRING_set(kdf->salt->value.octet_string, buf,
+				salt_len))
 			goto err;
 	}
+	salt = ASN1_STRING_get0_data(kdf->salt->value.octet_string);
 	// настроить число итераций
 	iter = ASN1_INTEGER_get(kdf->iter);
 	if (iter < 10000)

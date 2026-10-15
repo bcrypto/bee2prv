@@ -47,8 +47,8 @@ static int evpBign_pub_decode0(bign_key* key, int params_type,
 	if (params_type == V_ASN1_SEQUENCE)
 	{
 		const ASN1_STRING* str = (const ASN1_STRING*)params;
-		const octet* in = str->data;
-		int in_len = str->length;
+		const octet* in = ASN1_STRING_get0_data(str);
+		int in_len = ASN1_STRING_length(str);
 		bool_t specified;
 		return evpBign_asn1_d2i_params(key, &specified, &in, in_len) &&
 			specified;

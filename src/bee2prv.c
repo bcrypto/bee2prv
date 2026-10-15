@@ -68,16 +68,54 @@ static void core_func_dispatch(core_func_table* func, const OSSL_DISPATCH *fns)
 
 
 
+/* Идентификаторы алгоритмов, по которым они ищутся в контейнерах
+   (PKCS#8, CMS, PKCS#12): OID -> имя -> алгоритм провайдера */
+static const struct
+{
+    const char* oid;
+    const char* sn;
+} cipher_oids[] = {
+    {"1.2.112.0.2.0.34.101.31.11", "belt-ecb128"},
+    {"1.2.112.0.2.0.34.101.31.12", "belt-ecb192"},
+    {"1.2.112.0.2.0.34.101.31.13", "belt-ecb256"},
+    {"1.2.112.0.2.0.34.101.31.21", "belt-cbc128"},
+    {"1.2.112.0.2.0.34.101.31.22", "belt-cbc192"},
+    {"1.2.112.0.2.0.34.101.31.23", "belt-cbc256"},
+    {"1.2.112.0.2.0.34.101.31.31", "belt-cfb128"},
+    {"1.2.112.0.2.0.34.101.31.32", "belt-cfb192"},
+    {"1.2.112.0.2.0.34.101.31.33", "belt-cfb256"},
+    {"1.2.112.0.2.0.34.101.31.41", "belt-ctr128"},
+    {"1.2.112.0.2.0.34.101.31.42", "belt-ctr192"},
+    {"1.2.112.0.2.0.34.101.31.43", "belt-ctr256"},
+    {"1.2.112.0.2.0.34.101.31.51", "belt-mac128"},
+    {"1.2.112.0.2.0.34.101.31.52", "belt-mac192"},
+    {"1.2.112.0.2.0.34.101.31.53", "belt-mac256"},
+    {"1.2.112.0.2.0.34.101.31.61", "belt-dwp128"},
+    {"1.2.112.0.2.0.34.101.31.62", "belt-dwp192"},
+    {"1.2.112.0.2.0.34.101.31.63", "belt-dwp256"},
+    {"1.2.112.0.2.0.34.101.31.64", "belt-che128"},
+    {"1.2.112.0.2.0.34.101.31.65", "belt-che192"},
+    {"1.2.112.0.2.0.34.101.31.66", "belt-che256"},
+    {"1.2.112.0.2.0.34.101.31.71", "belt-kwp128"},
+    {"1.2.112.0.2.0.34.101.31.72", "belt-kwp192"},
+    {"1.2.112.0.2.0.34.101.31.73", "belt-kwp256"},
+    {"1.2.112.0.2.0.34.101.31.111", "belt-pbkdf"},
+    {"1.2.112.0.2.0.34.101.77.35", "bash-prg-ae2561"},
+};
+
 static void register_objects(void *provctx, const OSSL_CORE_HANDLE *core)
 {
     bee2_prv_ctx* prv = (bee2_prv_ctx*) provctx;
+    size_t i;
+    for (i = 0; i < sizeof(cipher_oids) / sizeof(cipher_oids[0]); ++i)
+        if (OBJ_txt2nid(cipher_oids[i].oid) == NID_undef)
+            prv->core_func.c_core_obj_create(core, cipher_oids[i].oid,
+                cipher_oids[i].sn, cipher_oids[i].sn);
     OBJ_REG(belt_hash);
     OBJ_REG(bash256);
     OBJ_REG(bash384);
     OBJ_REG(bash512);
     OBJ_REG(belt_hmac);
-    OBJ_REG(belt_kwp256);
-    OBJ_REG(belt_ecb256);
     OBJ_REG(bign);
     OBJ_REG(bign_pubkey);
     OBJ_REG(bign_curve256v1);
@@ -108,8 +146,9 @@ static void *bee2_provider_ctx_new(
     memSetZero(&(ctx->core_func), sizeof(core_func_table));
     core_func_dispatch(&(ctx->core_func), in);
     register_objects(ctx, core);
-    //ctx->core_handle = core;
-    if (rngCreate(0, 0) != ERR_OK) {
+    ctx->libctx = OSSL_LIB_CTX_new_child(core, in);
+    if (!ctx->libctx || rngCreate(0, 0) != ERR_OK) {
+        OSSL_LIB_CTX_free(ctx->libctx);
         blobClose(ctx);
         return NULL;
     }
@@ -120,6 +159,7 @@ static void *bee2_provider_ctx_new(
 static void bee2_provider_ctx_free(void *provctx) {
     blob_t blob = (blob_t) provctx;
     if (blob) {
+        OSSL_LIB_CTX_free(((bee2_prv_ctx*)blob)->libctx);
         if(rngIsValid())
             rngClose();
         blobClose(blob);
@@ -192,10 +232,27 @@ static const OSSL_ALGORITHM bee2_provider_kdfs[] = {
     { NULL, NULL, NULL, NULL }
 };
 
-/* Алгоритмы управления ключами bign */
+#define BELT_MAC(name, alg, id, kind, descr) \
+{ #alg ":1.2.112.0.2.0." #id, "provider=bee2prv", \
+name ## kind, descr }
+
+#define BELT_MACS(kind, descr) \
+    BELT_MAC(belt_mac128, belt-mac128, 34.101.31.51, kind, descr), \
+    BELT_MAC(belt_mac192, belt-mac192, 34.101.31.52, kind, descr), \
+    BELT_MAC(belt_mac256, belt-mac256, 34.101.31.53, kind, descr), \
+    BELT_MAC(belt_hmac, belt-hmac, 34.101.47.12, kind, descr)
+
+/* Алгоритмы имитозащиты belt-mac, belt-hmac */
+static const OSSL_ALGORITHM bee2_provider_macs[] = {
+    BELT_MACS(_functions, "STB 34.101.31/47: MAC"),
+    { NULL, NULL, NULL, NULL }
+};
+
+/* Алгоритмы управления ключами bign и ключами имитозащиты */
 static const OSSL_ALGORITHM bee2_provider_keymgmt[] = {
     { "bign:bign-pubkey", "provider=bee2prv", 
         bign_key_functions,  "BIGN key management"},
+    BELT_MACS(_keymgmt_functions, "STB 34.101.31/47: MAC keys"),
     { NULL, NULL, NULL, NULL }
 };
 
@@ -230,6 +287,7 @@ static const OSSL_ALGORITHM bee2_provider_decoders[] = {
 static const OSSL_ALGORITHM bee2_provider_signatures[] = {
     { "bign:bign-pubkey", "provider=bee2prv", bign_signature_functions, 
         "STB 34.101.45 (bign): digital signature" },
+    BELT_MACS(_signature_functions, "STB 34.101.31/47: MAC as signature"),
     { NULL, NULL, NULL, NULL }
 };
 
@@ -286,6 +344,16 @@ static const OSSL_ALGORITHM bee2_provider_ciphers[] = {
         prvBashPrgAE2561_functions, "Bash encryption algorithm (256, 1)" },
     { "bash-prg-ae2562:1.2.112.0.2.0.34.101.77.36", "provider=bee2prv", 
         prvBashPrgAE2562_functions, "Bash encryption algorithm (256, 2)" },
+
+    /* Редакции для TLS 1.2 (СТБ 34.101.65) и TLS 1.3 (СТБ 34.101.90) */
+    { "belt-dwpt:belt-dwp-tls", "provider=bee2prv", belt_dwpt_functions,
+        "belt-dwp for TLS 1.2" },
+    { "belt-ctrt:belt-ctr-tls", "provider=bee2prv", belt_ctrt_functions,
+        "belt-ctr + belt-mac for TLS 1.2" },
+    { "belt-chet:belt-che-tls", "provider=bee2prv", belt_chet_functions,
+        "belt-che for TLS 1.3" },
+    { "bash-prg-aet:bash-prg-ae-tls", "provider=bee2prv",
+        bash_prg_aet_functions, "bash-prg-ae for TLS 1.3" },
     { NULL, NULL, NULL, NULL }
 };
 
@@ -299,6 +367,9 @@ static const OSSL_ALGORITHM *bee2_provider_query_operation(
         case OSSL_OP_DIGEST:
             /* Хэширование */
             return bee2_provider_digests;
+        case OSSL_OP_MAC:
+            /* Имитозащита */
+            return bee2_provider_macs;
         case OSSL_OP_KDF:
             /* Алгоритм belt-pbkdf */
             return bee2_provider_kdfs; 

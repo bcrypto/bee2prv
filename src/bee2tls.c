@@ -94,6 +94,11 @@ static const TLS_SIGALG_CONSTANTS sigalg_constants_list[3] = {
     { 0xFE03, 256, TLS1_3_VERSION, 0, -1, -1 },
 };
 
+/* Тип ключа задается явно: иначе libssl ищет управление ключами по имени
+   алгоритма ЭЦП (bign-with-hbelt), не находит его и отбрасывает алгоритм.
+   Хэш не задается: libssl знает только свои хэши (ssl_get_md_idx()),
+   для остальных обнуляет стойкость и отбрасывает алгоритм. Без хэша
+   используется хэш ключа по умолчанию (OSSL_PKEY_PARAM_DEFAULT_DIGEST). */
 # define TLS_SIGALG_ENTRY(tlsname, algorithm, oid, idx)             \
 {                                                                   \
     OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_SIGALG_IANA_NAME,    \
@@ -102,6 +107,11 @@ static const TLS_SIGALG_CONSTANTS sigalg_constants_list[3] = {
         (void*)algorithm, sizeof(algorithm)),                       \
     OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_SIGALG_OID,          \
         (void*)oid, sizeof(oid)),                                   \
+    OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_SIGALG_KEYTYPE,      \
+        (void*)"bign-pubkey", sizeof("bign-pubkey")),               \
+    OSSL_PARAM_utf8_string(OSSL_CAPABILITY_TLS_SIGALG_KEYTYPE_OID,  \
+        (void*)"1.2.112.0.2.0.34.101.45.2.1",                       \
+        sizeof("1.2.112.0.2.0.34.101.45.2.1")),                     \
     OSSL_PARAM_uint(OSSL_CAPABILITY_TLS_SIGALG_CODE_POINT,          \
         (unsigned int *)&sigalg_constants_list[idx].code_point),    \
     OSSL_PARAM_uint(OSSL_CAPABILITY_TLS_SIGALG_SECURITY_BITS,       \
