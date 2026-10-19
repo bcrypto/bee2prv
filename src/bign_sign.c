@@ -19,6 +19,7 @@
 #include <openssl/err.h>
 #include <openssl/proverr.h>
 #include <openssl/core_dispatch.h>
+#include <openssl/core_names.h>
 #include <openssl/obj_mac.h>
 #include <openssl/evp.h>
 #include <openssl/x509.h>
@@ -36,7 +37,7 @@
 
 typedef struct bign_pkey_ctx
 {
-	const EVP_MD* md;	/*< алгоритм хэширования для ЭЦП */
+	EVP_MD* md;	        /*< алгоритм хэширования для ЭЦП */
     bign_key* key;      /*< ключ */
     EVP_MD_CTX *mdctx;  /*< контекст хэширования */
     unsigned char aid_buf[MAX_ALGORITHM_ID_SIZE];
@@ -52,6 +53,7 @@ static void prvBign_freectx(void *vctx)
         ASSERT(memIsValid(dctx, sizeof(bign_pkey_ctx)));
         if (dctx->mdctx)
             EVP_MD_CTX_free(dctx->mdctx);
+        EVP_MD_free(dctx->md);
         blobClose(dctx->key);
         blobClose(dctx);
     }
@@ -78,6 +80,12 @@ static void *prvBign_dupctx(void *vctx)
         goto err;
 	// переписать поля
     *dctx = *sctx;
+    dctx->mdctx = NULL;
+    if (sctx->md != NULL && !EVP_MD_up_ref(sctx->md))
+    {
+        dctx->md = NULL;
+        goto err;
+    }
     if (sctx->mdctx != NULL) {
         dctx->mdctx = EVP_MD_CTX_new();
         if (dctx->mdctx == NULL
@@ -96,6 +104,7 @@ static void *prvBign_dupctx(void *vctx)
  err:
     if (dctx->mdctx)
         EVP_MD_CTX_free(dctx->mdctx);
+    EVP_MD_free(dctx->md);
     blobClose(dctx);
     return NULL;
 }
@@ -136,8 +145,35 @@ void print_params(const OSSL_PARAM params[])
 static const OSSL_PARAM ctx_params[] = 
 {
 	OSSL_PARAM_utf8_string("sig", NULL, 0),
+    OSSL_PARAM_utf8_string(OSSL_SIGNATURE_PARAM_DIGEST, NULL, 0),
     OSSL_PARAM_END
 };
+
+/* mdname == NULL: хэш ключа по умолчанию */
+static int prvBign_set_md(bign_pkey_ctx *ctx, const char *mdname)
+{
+    EVP_MD *md;
+    int md_size;
+    if (mdname == NULL)
+        mdname = bign_default_md(ctx->key->params->l);
+    if (mdname == NULL || (md = EVP_MD_fetch(NULL, mdname, NULL)) == NULL)
+    {
+        ERR_raise_data(ERR_LIB_PROV, PROV_R_INVALID_DIGEST,
+                       "%s could not be fetched", mdname);
+        return 0;
+    }
+    md_size = EVP_MD_get_size(md);
+    if (md_size != (int)ctx->key->params->l / 4)
+    {
+        ERR_raise_data(ERR_LIB_PROV, PROV_R_INVALID_DIGEST,
+                       "%s has invalid md size %d", mdname, md_size);
+        EVP_MD_free(md);
+        return 0;
+    }
+    EVP_MD_free(ctx->md);
+    ctx->md = md;
+    return 1;
+}
 
 static const OSSL_PARAM *prvBign_settable_ctx_params(
 	void *vctx, void *provctx
@@ -157,6 +193,12 @@ static int prvBign_set_ctx_params(void *vctx, const OSSL_PARAM params[])
         if (strEq(p->data, "deterministic") && ctx->key)
 			ctx->key->flags |= EVP_BIGN_PKEY_SIG_DETERMINISTIC;
     }
+    // EVP_PKEY_CTX_set_signature_md()
+    p = OSSL_PARAM_locate_const(params, OSSL_SIGNATURE_PARAM_DIGEST);
+    if (p != NULL && (ctx->key == NULL ||
+        p->data_type != OSSL_PARAM_UTF8_STRING ||
+        !prvBign_set_md(ctx, p->data)))
+        return 0;
     return 1;
 }
 
@@ -165,7 +207,6 @@ static const OSSL_PARAM *prvBign_gettable_ctx_params(void *vctx) {
         OSSL_PARAM_octet_string("algorithm-id", NULL, 0),
         OSSL_PARAM_END
     };
-    printf("114-bign-sign gettable_ctx_params");
     return params;
 }
 
@@ -219,7 +260,7 @@ static int prvBign_signverify_init(
         ctx->key = blobCopy(0, key);
     }
 
-    if (!prvBign_set_ctx_params(ctx, params))
+    if (!prvBign_set_md(ctx, NULL) || !prvBign_set_ctx_params(ctx, params))
         return 0;
     l = ctx->key->params->l;
     ctx->aid_len = bign_get_aid(ctx->aid_buf, bign_alg_id(l));
@@ -227,7 +268,7 @@ static int prvBign_signverify_init(
 }
 
 static int prvBign_sign(void *vctx, octet *sig, size_t *siglen,
-                             const octet *tbs, size_t tbslen)
+                        size_t sigsize, const octet *tbs, size_t tbslen)
 {
     bign_pkey_ctx *dctx = (bign_pkey_ctx*) vctx;
     bign_key *key;
@@ -246,7 +287,7 @@ static int prvBign_sign(void *vctx, octet *sig, size_t *siglen,
         *siglen = key->params->l / 8 * 3;
         return 1;
     }
-    else if (*siglen < key->params->l / 8 * 3)
+    else if (sigsize < key->params->l / 8 * 3)
         return 0;
     *siglen = key->params->l / 8 * 3;
     // проанализировать алгоритм хэширования
@@ -324,24 +365,9 @@ static int prvBign_digest_signverify_init(
     void *vctx, const char *mdname, void *key, const OSSL_PARAM params[]
 ) {
     bign_pkey_ctx *dctx = (bign_pkey_ctx *)vctx;
-    int md_size;
-    if (!prvBign_signverify_init(vctx, key, params))
+    if (!prvBign_signverify_init(vctx, key, params) ||
+        (mdname != NULL && !prvBign_set_md(dctx, mdname)))
         return 0;
-
-    dctx->md = EVP_MD_fetch(NULL, mdname, NULL);
-    if (dctx->md == NULL)
-    {
-        ERR_raise_data(ERR_LIB_PROV, PROV_R_INVALID_DIGEST,
-                       "%s could not be fetched", mdname);
-        return 0;
-    }
-    md_size = EVP_MD_get_size(dctx->md);
-    if (md_size <= 0 || (md_size != (int)dctx->key->params->l / 4))
-    {
-        ERR_raise_data(ERR_LIB_PROV, PROV_R_INVALID_DIGEST,
-                       "%s has invalid md size %d", mdname, md_size);
-        goto error;
-    }
     if (dctx->mdctx == NULL)
     {
         dctx->mdctx = EVP_MD_CTX_new();
@@ -382,7 +408,7 @@ static int prvBign_digest_sign_final(
         return 1;
     if (!EVP_DigestFinal_ex(dctx->mdctx, digest, &dlen))
         return 0;
-    return prvBign_sign(vctx, sig, siglen, digest, dlen);
+    return prvBign_sign(vctx, sig, siglen, sigsize, digest, dlen);
 }
 
 static int prvBign_digest_verify_final(
