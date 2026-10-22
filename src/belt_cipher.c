@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Belt ciphers for Bee2prv provider
 \created 2025.08.04
-\version 2025.12.01
+\version 2026.10.22
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -612,36 +612,44 @@ typedef struct belt_dwp_ctx
 {
     int encrypt;            /* 1 = encryption, 0 = decryption */
 	size_t keylen;			/*< длина ключа */ 
-	//size_t ivlen;			/*< длина синхропосылки */  
 	octet block[8];			/*< блок данных (ловим имитовставку) */
 	size_t block_len;		/*< длина блока */
-	octet state[];			/*< состояние beltDWP */
+	octet state[];			/*< состояние beltDWP / beltCHE */
 } belt_dwp_ctx;
+
+typedef void (*belt_refresh_i)(void* state, const octet iv[16]);
+
+/* Ключ хранится в state. Повторная инициализация без ключа перезапускает
+режим на прежнем ключе с новой синхропосылкой */
+static int prvBeltAEAD_init(belt_dwp_ctx *ctx, belt_start_i start,
+	belt_refresh_i refresh, const unsigned char *key, size_t keylen,
+	const unsigned char *iv, int encrypt
+) {
+	if (key && keylen != ctx->keylen)
+		return 0;
+	if (key)
+		start(ctx->state, key, keylen, iv);
+	else if (iv)
+		refresh(ctx->state, iv);
+	ctx->block_len = 0;
+	ctx->encrypt = encrypt;
+	return 1;
+}
 
 static int prvBeltDWP_encrypt_init(
 	void *vctx, const unsigned char *key, size_t keylen, 
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	belt_dwp_ctx *ctx = (belt_dwp_ctx *)vctx;
-	if (keylen > ctx->keylen)
-		keylen = ctx->keylen;
-	ctx->encrypt = 1;
-	if (key)
-		beltDWPStart(ctx->state, key, keylen, iv);
-    return 1;
+	return prvBeltAEAD_init((belt_dwp_ctx *)vctx, beltDWPStart,
+		beltDWPRefresh, key, keylen, iv, 1);
 }
 
 static int prvBeltDWP_decrypt_init(
     void *vctx, const unsigned char *key, size_t keylen,
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	belt_dwp_ctx *ctx = (belt_dwp_ctx *)vctx;
-	if (keylen > ctx->keylen)
-		keylen = ctx->keylen;
-	ctx->encrypt = 0;
-	if (key && keylen == ctx->keylen)
-		beltDWPStart(ctx->state, key, keylen, iv);
-	return 1;
+	return prvBeltAEAD_init((belt_dwp_ctx *)vctx, beltDWPStart,
+		beltDWPRefresh, key, keylen, iv, 0);
 }
 
 static int prvBeltDWP_update(
@@ -808,26 +816,16 @@ static int prvBeltCHE_encrypt_init(
 	void *vctx, const unsigned char *key, size_t keylen, 
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	belt_dwp_ctx *ctx = (belt_dwp_ctx *)vctx;
-	if (keylen > ctx->keylen)
-		keylen = ctx->keylen;
-	ctx->encrypt = 1;
-	if (key && keylen == ctx->keylen)
-		beltCHEStart(ctx->state, key, keylen, iv);
-    return 1;
+	return prvBeltAEAD_init((belt_dwp_ctx *)vctx, beltCHEStart,
+		beltCHERefresh, key, keylen, iv, 1);
 }
 
 static int prvBeltCHE_decrypt_init(
     void *vctx, const unsigned char *key, size_t keylen,
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	belt_dwp_ctx *ctx = (belt_dwp_ctx *)vctx;
-	if (keylen > ctx->keylen)
-		keylen = ctx->keylen;
-	ctx->encrypt = 0;
-	if (key)
-		beltCHEStart(ctx->state, key, keylen, iv);
-	return 1;
+	return prvBeltAEAD_init((belt_dwp_ctx *)vctx, beltCHEStart,
+		beltCHERefresh, key, keylen, iv, 0);
 }
 
 static int prvBeltCHE_update(
