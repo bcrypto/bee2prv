@@ -29,8 +29,9 @@ def handshake(tmp, name, suite, srv_opts, cli_opts):
 			if b'ACCEPT' in open(log, 'rb').read():
 				break
 			time.sleep(0.1)
-		_, out, err = openssl('s_client -connect localhost:{} {}'
-			.format(port, cli_opts), prefix='(echo hello-btls; sleep 1) |',
+		# -rev server closes on "CLOSE"; -ign_eof keeps the client until then
+		_, out, err = openssl('s_client -ign_eof -connect localhost:{} {}'
+			.format(port, cli_opts), prefix='printf "hello-btls\\nCLOSE\\n" |',
 			check=False)
 	finally:
 		os.killpg(os.getpgid(server.pid), signal.SIGTERM)
