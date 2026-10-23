@@ -22,7 +22,7 @@ build_openssl(){
   git -C "$bee2prv" submodule update --init
   [[ -d $openssl_src ]] || git clone -q -b "$openssl_tag" --depth 1 \
     https://github.com/openssl/openssl.git "$openssl_src"
-  "$bee2prv/bpatch/apply.sh" "$openssl_src"
+  "$bee2prv/bpatch/apply.sh" "$openssl_src" --provider
   mkdir -p "$openssl_src-build" && cd "$openssl_src-build"
   "$openssl_src/Configure" shared no-tests \
     --prefix="$local" --openssldir="$local" --libdir=lib
