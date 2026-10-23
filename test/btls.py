@@ -8,25 +8,26 @@
 # \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 # *****************************************************************************
 
-import os, shutil, signal, tempfile, time
+import os, re, shutil, signal, tempfile, time
 from openssl import openssl, openssl2
 from util import process_result
 
 CURVES = ('bign-curve256v1', 'bign-curve384v1', 'bign-curve512v1')
 PSK = '-psk 123456'
-port = int(os.environ.get('BTLS_PORT', '44330'))
 
 def handshake(tmp, name, suite, srv_opts, cli_opts):
 	"""suite=None: the handshake must fail"""
-	global port
-	port += 1
 	log = os.path.join(tmp, 'srv.log')
 	open(log, 'wb').close()
-	server = openssl2('s_server -accept {} -rev {} >{} 2>&1'
-		.format(port, srv_opts, log))
+	# port 0: the OS picks a free one, s_server prints it in "ACCEPT"
+	server = openssl2('s_server -accept 0 -rev {} >{} 2>&1'
+		.format(srv_opts, log))
+	port = 0
 	try:
 		for _ in range(50):
-			if b'ACCEPT' in open(log, 'rb').read():
+			m = re.search(rb'ACCEPT .*:(\d+)', open(log, 'rb').read())
+			if m:
+				port = int(m.group(1))
 				break
 			time.sleep(0.1)
 		# -rev server closes on "CLOSE"; -ign_eof keeps the client until then
