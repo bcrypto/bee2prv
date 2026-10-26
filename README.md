@@ -26,6 +26,12 @@ Build types (Release by default):
 *  MemSan, MemSanDbg -- [memory sanitizer](http://code.google.com/p/memory-sanitizer/);
 *  Check -- strict compile rules.
 
+Full automated build script is available in `build.sh`:
+```
+OPENSSL_TAG=openssl-4.0.0 scripts/build.sh -s -b
+scripts/test.sh
+```
+
 ## Preparations
 
 Before building Bee2prv, it is necessary to build and configure Bee2 and OpenSSL. 

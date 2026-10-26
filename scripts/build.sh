@@ -17,12 +17,17 @@ case $(uname -s) in
   *) lib_name=libbee2prv.so ;;
 esac
 
-build_openssl(){
-  echo "[-] build $openssl_tag"
+setup_openssl(){
+  echo "[-] setup $openssl_tag"
   git -C "$bee2prv" submodule update --init
-  [[ -d $openssl_src ]] || git clone -q -b "$openssl_tag" --depth 1 \
+  git_opt="-c advice.detachedHead=false --depth 1"
+  [[ -d $openssl_src ]] || git clone -q -b "$openssl_tag" $git_opt \
     https://github.com/openssl/openssl.git "$openssl_src"
   "$bee2prv/bpatch/apply.sh" "$openssl_src" --provider
+}
+
+build_openssl(){
+  echo "[-] build $openssl_tag"
   mkdir -p "$openssl_src-build" && cd "$openssl_src-build"
   "$openssl_src/Configure" shared no-tests \
     --prefix="$local" --openssldir="$local" --libdir=lib
@@ -66,6 +71,54 @@ EOF
   openssl list -providers
 }
 
-build_openssl
+usage() {
+  echo "Usage: $0 [OPTIONS] <openssl_tag>"
+  echo ""
+  echo "  -s,             setup"
+  echo "  -b,             build OpenSSL"
+  echo "  -h, --help      display this help and exit"
+  exit 1
+}
+
+parse_opt() {
+  case $1 in
+    -s)
+      enable_setup=true
+      ;;
+    -b)
+      enable_build=true
+      ;;
+    -h|--help)
+      usage
+      ;;
+    -*)
+      red echo "invalid option -- $1" >&2
+      usage
+      ;;
+    *)
+      if [[ ! -z "$1" ]]; then
+        openssl_tag="$1"
+      else
+        usage
+      fi
+      ;;
+  esac
+}
+
+enable_setup=false
+enable_build=false
+while [[ $# -gt 0 ]]; do
+  parse_opt $1
+  shift
+done
+
+if $enable_setup; then
+  setup_openssl
+fi
+
+if $enable_build; then
+  build_openssl
+fi
+
 build_bee2prv
 attach_bee2prv

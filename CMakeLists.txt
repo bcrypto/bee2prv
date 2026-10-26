@@ -10,6 +10,7 @@ set(BEE2PRV_VERSION
   "${BEE2PRV_VERSION_MAJOR}.${BEE2PRV_VERSION_MINOR}.${BEE2PRV_VERSION_PATCH}")
 
 option(BUILD_DOC "Build documentation (doxygen required)." OFF)
+option(BUILD_TESTS "Build tests." ON)
 option(INSTALL_HEADERS "Install headers." ON)
 
 if(CMAKE_BUILD_TYPE)
@@ -175,4 +176,13 @@ install(TARGETS bee2prv
 
 if(BUILD_DOC)
   add_subdirectory(doc)
+endif()
+
+if(BUILD_TESTS)
+  add_subdirectory(test)
+  install(TARGETS testb2e
+    DESTINATION ${CMAKE_INSTALL_DIR}
+    PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
+      WORLD_READ WORLD_EXECUTE
+  )
 endif()
