@@ -1,80 +1,71 @@
-rm -rf build
-mkdir build 
+#!/usr/bin/env bash
+# Builds OpenSSL patched with BTLS (bpatch) and bee2prv, installs them into
+# build/local and attaches bee2prv in build/local/openssl.cnf.
+# OPENSSL_TAG -- OpenSSL git tag (openssl-4.0.0);
+# BUILD_TYPE -- bee2prv build type (Release).
+set -e
+source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 
-scripts_dir="$( dirname "${BASH_SOURCE[0]}" )"
-bee2evp=$(cd $scripts_dir/../../bee2evp && pwd)
-build_root=$bee2evp/build
-openssl=$bee2evp/openssl
-build_openssl=$build_root/openssl
-local=${BEE2EVP_INSTALL_DIR:-$build_root/local}
-lib_path=$local/lib
-bee2prv=$(cd $scripts_dir/.. && pwd)
-build_bee2prv=$bee2prv/build
-build_type=Debug
+openssl_tag=${OPENSSL_TAG:-openssl-4.0.0}
+openssl_src=$build_root/$openssl_tag
+build_type=${BUILD_TYPE:-Release}
+jobs=$(getconf _NPROCESSORS_ONLN)
 
-system_opt(){
-  ossl_config=""
-  lib_name=libbee2prv.so
+case $(uname -s) in
+  Darwin) lib_name=libbee2prv.dylib ;;
+  CYGWIN*|MINGW*|MSYS*) lib_name=msys-bee2prv-1.0.dll ;;
+  *) lib_name=libbee2prv.so ;;
+esac
 
-  os_name=$(uname -s)
-  arch=$(uname -m)
-
-  echo "System detection: OS=$os_name, Arch=$arch"
-    
-  case "$os_name" in
-    Linux)
-      # Linux distribution detection
-      ;;
-    Darwin)
-      # macOS detection
-      lib_name=libbee2prv.dylib
-      ;;
-    CYGWIN*|MINGW*|MSYS*)
-      # Windows via Cygwin/MSYS2/MinGW
-      lib_name=msys-bee2prv-1.0.dll
-      ;;
-    *)
-      # Fallback for unknown systems      
-      echo "Unknown system. Default settings are used."
-      ;;
-  esac
+build_openssl(){
+  echo "[-] build $openssl_tag"
+  git -C "$bee2prv" submodule update --init
+  [[ -d $openssl_src ]] || git clone -q -b "$openssl_tag" --depth 1 \
+    https://github.com/openssl/openssl.git "$openssl_src"
+  "$bee2prv/bpatch/apply.sh" "$openssl_src" --provider
+  mkdir -p "$openssl_src-build" && cd "$openssl_src-build"
+  "$openssl_src/Configure" shared no-tests \
+    --prefix="$local" --openssldir="$local" --libdir=lib
+  # obj_mac.h из objects.txt
+  make update
+  make -j"$jobs"
+  make install_sw install_ssldirs > /dev/null
 }
-system_opt
 
 build_bee2prv(){
   echo "[-] build bee2prv"
-  mkdir -p $build_bee2prv && cd $build_bee2prv
-  cmake -DCMAKE_BUILD_TYPE=$build_type \
+  mkdir -p "$build_root/bee2prv-$openssl_tag" && cd "$build_root/bee2prv-$openssl_tag"
+  cmake -DCMAKE_BUILD_TYPE="$build_type" \
     -DBUILD_DOC=OFF \
-    -DBEE2_LIBRARY_DIRS=$lib_path \
-    -DBEE2_INCLUDE_DIRS=$local/include \
-    -DOPENSSL_LIBRARY_DIRS=$lib_path \
-    -DOPENSSL_INCLUDE_DIRS=$local/include \
-    -DCMAKE_INSTALL_LIBDIR=$lib_path \
-    -DCMAKE_INSTALL_PREFIX=$local $bee2prv
-  cmake --build . --config $build_type
+    -DOPENSSL_INCLUDE_DIRS="$local/include" \
+    -DOPENSSL_LIBRARY_DIRS="$lib_path" \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DCMAKE_INSTALL_PREFIX="$local" "$bee2prv"
+  cmake --build . -j"$jobs"
   cmake --install .
-  ls -la $lib_path/$lib_name
+  ls -la "$lib_path/$lib_name"
 }
-
-build_bee2prv
 
 attach_bee2prv(){
   echo "[-] attach bee2prv"
-  cp $local/openssl.cnf.dist $local/openssl.cnf
-  sed -i -e '/^.default_sect.$/a activate = 1' $local/openssl.cnf
+  cp "$local/openssl.cnf.dist" "$OPENSSL_CONF"
+  # секции дополняют одноименные выше
+  cat >> "$OPENSSL_CONF" <<EOF
 
-  sed -i -e '/^.provider_sect.$/a bee2prv = bee2prv_section' \
-  $local/openssl.cnf
+[provider_sect]
+bee2prv = bee2prv_sect
 
-  sed -i -e "0,/[#]\{5,\}/s/[#]\{5,\}/[bee2prv_section] \n\
-\n\#########################/g" $local/openssl.cnf
+[default_sect]
+activate = 1
 
- sed -i "/.bee2prv_section./a \
-identity = bee2prv \n\
-module = $lib_path/$lib_name \n\
-activate = 1 \n" $local/openssl.cnf
-  
+[bee2prv_sect]
+identity = bee2prv
+module = $lib_path/$lib_name
+activate = 1
+EOF
+  openssl list -providers
 }
 
+build_openssl
+build_bee2prv
 attach_bee2prv

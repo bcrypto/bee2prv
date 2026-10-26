@@ -1,3 +1,6 @@
 [submodule "bee2"]
 	path = bee2
 	url = https://github.com/agievich/bee2.git
+[submodule "bpatch"]
+	path = bpatch
+	url = https://github.com/bcrypto/bpatch.git

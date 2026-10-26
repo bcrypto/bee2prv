@@ -55,7 +55,7 @@ const char* bign_default_md(int l)
         case 128:
             return "belt-hash";
         case 192:
-            return "bash386";
+            return "bash384";
         case 256:
             return "bash512";
         default:
@@ -276,6 +276,32 @@ static int prvBign_key_get_params(void *keydata, OSSL_PARAM params[])
     return 1;
 }
 
+/* Экспорт открытого ключа (EVP_PKEY_get_raw_public_key) */
+static int prvBign_key_export(void *keydata, int selection,
+    OSSL_CALLBACK *param_cb, void *cbarg)
+{
+    bign_key *key = (bign_key *)keydata;
+    OSSL_PARAM params[2];
+    if (!key || (selection & OSSL_KEYMGMT_SELECT_PRIVATE_KEY) != 0 ||
+        (selection & OSSL_KEYMGMT_SELECT_PUBLIC_KEY) == 0 ||
+        memIsZero(key->pubkey, sizeof(key->pubkey)))
+        return 0;
+    params[0] = OSSL_PARAM_construct_octet_string(OSSL_PKEY_PARAM_PUB_KEY,
+        key->pubkey, (size_t)key->params->l / 2);
+    params[1] = OSSL_PARAM_construct_end();
+    return param_cb(params, cbarg);
+}
+
+static const OSSL_PARAM *prvBign_key_export_types(int selection)
+{
+    static const OSSL_PARAM types[] =
+    {
+        OSSL_PARAM_octet_string(OSSL_PKEY_PARAM_PUB_KEY, NULL, 0),
+        OSSL_PARAM_END
+    };
+    return (selection & OSSL_KEYMGMT_SELECT_PUBLIC_KEY) ? types : NULL;
+}
+
 /* Открытый ключ партнера (TLS, key_share): параметры уже заданы группой */
 static int prvBign_key_set_params(void *keydata, const OSSL_PARAM params[])
 {
@@ -475,6 +501,9 @@ const OSSL_DISPATCH bign_key_functions[] =
     { OSSL_FUNC_KEYMGMT_SET_PARAMS, (void (*)(void))prvBign_key_set_params },
     { OSSL_FUNC_KEYMGMT_SETTABLE_PARAMS, 
         (void (*)(void))prvBign_key_settable_params },
+    { OSSL_FUNC_KEYMGMT_EXPORT, (void (*)(void))prvBign_key_export },
+    { OSSL_FUNC_KEYMGMT_EXPORT_TYPES,
+        (void (*)(void))prvBign_key_export_types },
     { OSSL_FUNC_KEYMGMT_GEN_INIT, (void (*)(void))prvBign_gen_init },
     { OSSL_FUNC_KEYMGMT_GEN_SET_TEMPLATE, 
         (void (*)(void))prvBign_gen_set_template },

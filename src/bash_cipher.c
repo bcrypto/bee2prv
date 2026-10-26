@@ -4,7 +4,7 @@
 \project bee2prv [Plugin for bee2 usage in OpenSSL]
 \brief The Bash ciphers for Bee2prv provider
 \created 2025.08.06
-\version 2025.08.07
+\version 2026.10.22
 \copyright The Bee2prv authors
 \license Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
 *******************************************************************************
@@ -47,24 +47,52 @@ typedef struct bash_prg_ctx
 	octet block[32];		/*< блок данных (ловим имитовставку) */
 	octet iv[32];		    /*< блок данных для проверки имитовставки */
 	size_t block_len;		/*< длина блока */
+	int key_set;			/*< ключ установлен? */
+	octet key[60];			/*< ключ */
+	size_t key_len;			/*< длина ключа */
+	octet ann[60];			/*< анонс (синхропосылка) */
+	size_t ann_len;			/*< длина анонса */
 	octet state[];			/*< состояние bashPrg */
 } bash_prg_ctx;
+
+/* Повторная инициализация без ключа перезапускает автомат на прежнем ключе
+с новым анонсом (у bashPrg нет Refresh, поэтому ключ хранится в контексте) */
+static int prvBashPrgAE_init(bash_prg_ctx *ctx, const unsigned char *key,
+	size_t keylen, const unsigned char *iv, size_t ivlen, int encrypt
+) {
+	if (iv && ivlen > sizeof(ctx->ann))
+		return 0;
+	if (keylen > sizeof(ctx->key))
+		keylen = sizeof(ctx->key);
+	if (key)
+	{
+		memCopy(ctx->key, key, keylen);
+		ctx->key_len = keylen;
+		ctx->key_set = 1;
+	}
+	if (iv)
+	{
+		memCopy(ctx->ann, iv, ivlen);
+		ctx->ann_len = ivlen;
+	}
+	if (ctx->key_set && (key || iv))
+	{
+		bashPrgStart(ctx->state, ctx->l, ctx->d, ctx->ann, ctx->ann_len,
+			ctx->key, ctx->key_len);
+		encrypt ? bashPrgEncrStart(ctx->state) : bashPrgDecrStart(ctx->state);
+	}
+	ctx->block_len = 0;
+	ctx->encrypt = encrypt;
+	return 1;
+}
 
 
 static int prvBashPrgAE_encrypt_init(
 	void *vctx, const unsigned char *key, size_t keylen, 
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	bash_prg_ctx *ctx = (bash_prg_ctx *)vctx;
-	if (keylen > 60)
-		keylen = 60;
-	ctx->encrypt = 1;
-	if (key)
-    {
-        bashPrgStart(ctx->state, ctx->l, ctx->d, iv, ivlen, key, keylen);
-        bashPrgEncrStart(ctx->state);
-    }
-    return 1;
+	return prvBashPrgAE_init((bash_prg_ctx *)vctx, key, keylen, iv, ivlen,
+		1);
 }
 
 /* Initialize the cipher context for decryption */
@@ -72,16 +100,8 @@ static int prvBashPrgAE_decrypt_init(
     void *vctx, const unsigned char *key, size_t keylen,
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	bash_prg_ctx *ctx = (bash_prg_ctx *)vctx;
-	if (keylen > 60)
-		keylen = 60;
-	ctx->encrypt = 0;
-	if (key)
-    {
-        bashPrgStart(ctx->state, ctx->l, ctx->d, iv, ivlen, key, keylen);
-        bashPrgDecrStart(ctx->state);
-    }
-	return 1;
+	return prvBashPrgAE_init((bash_prg_ctx *)vctx, key, keylen, iv, ivlen,
+		0);
 }
 
 static int prvBashPrgAE_update(

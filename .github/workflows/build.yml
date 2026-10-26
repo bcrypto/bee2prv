@@ -1,0 +1,35 @@
+# Build and run tests
+
+name: build
+
+on:
+  push:
+    branches: main
+  pull_request:
+    branches: main
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build (${{ matrix.openssl-tag }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        openssl-tag:
+          - openssl-3.5.6
+          - openssl-4.0.0
+    env:
+      OPENSSL_TAG: ${{ matrix.openssl-tag }}
+    steps:
+    - name: Get source
+      uses: actions/checkout@v7
+      with:
+        submodules: recursive
+    - name: Build
+      run: scripts/build.sh
+    - name: Test Bee2prv
+      run: scripts/test.sh
