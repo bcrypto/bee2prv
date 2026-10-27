@@ -172,15 +172,15 @@ bool_t beltECBTest()
 		"46FB2ED2CE771F26DCB5E5D1569F9AB0"  // шифротекст
     )) return FALSE;
 	// belt-ecb: тест A.9-2
-    // if (!cipher_encrypt(
-    //     "belt-ecb256",                      // шифр
-    //     beltH(), 47,                        // критические данные
-    //     beltH() + 128, 32,                  // ключ  
-    //     NULL, 0,                            // синхропосылка
-    //     "69CCA1C93557C9E3D66BC3E0FA88FA6E"
-	// 	"36F00CFED6D1CA1498C12798F4BEB207"
-	// 	"5F23102EF109710775017F73806DA9"    // шифротекст
-    // )) return FALSE;
+    if (!cipher_encrypt(
+        "belt-ecb256",                      // шифр
+        beltH(), 47,                        // критические данные
+        beltH() + 128, 32,                  // ключ  
+        NULL, 0,                            // синхропосылка
+        "69CCA1C93557C9E3D66BC3E0FA88FA6E"
+		"36F00CFED6D1CA1498C12798F4BEB207"
+		"5F23102EF109710775017F73806DA9"    // шифротекст
+    )) return FALSE;
 	// belt-ecb: тест A.10-1
     if (!cipher_decrypt(
         "belt-ecb256",                      // шифр
@@ -192,15 +192,15 @@ bool_t beltECBTest()
 		"54120CA3E6E19C7AD750FC3531DAEAB7"   // критические данные
     )) return FALSE;
 	// belt-ecb: тест A.10-2
-	// if (!cipher_decrypt(
-	//     "belt-ecb256",                      // шифр
-	//     beltH() + 64, 36,                   // шифротекст
-	//     beltH() + 128 + 32, 32,             // ключ
-	//     NULL, 0,                            // синхропосылка
-	//     "0DC5300600CAB840B38448E5E993F421"
-	// 	"5780A6E2B69EAFBB258726D7B6718523"
-	// 	"E55A239F"                          // критические данные
-	// )) return FALSE;
+	if (!cipher_decrypt(
+	    "belt-ecb256",                      // шифр
+	    beltH() + 64, 36,                   // шифротекст
+	    beltH() + 128 + 32, 32,             // ключ
+	    NULL, 0,                            // синхропосылка
+	    "0DC5300600CAB840B38448E5E993F421"
+		"5780A6E2B69EAFBB258726D7B6718523"
+		"E55A239F"                          // критические данные
+	)) return FALSE;
 
 	if (!cipher_unittest("belt-ecb256", "belt-hmac"))
 		return FALSE;
@@ -225,15 +225,15 @@ bool_t beltCBCTest()
 		"657C1EE8C0E0AE5B58388BF8A68E3309"  // шифротекст
     )) return FALSE;
 	// belt-cbc: тест A.11-2
-	// if (!cipher_encrypt(
-	//     "belt-cbc256",                      // шифр
-	//     beltH(), 36,                        // критические данные
-	//     beltH() + 128, 32,                  // ключ
-	//     beltH() + 192, 8,                   // синхропосылка
-	//     "10116EFAE6AD58EE14852E11DA1B8A74"
-	// 	"6A9BBADCAF73F968F875DEDC0A44F6B1"
-	// 	"5CF2480E"                          // шифротекст
-	// )) return FALSE;
+	if (!cipher_encrypt(
+	    "belt-cbc256",                      // шифр
+	    beltH(), 36,                        // критические данные
+	    beltH() + 128, 32,                  // ключ
+	    beltH() + 192, 8,                   // синхропосылка
+	    "10116EFAE6AD58EE14852E11DA1B8A74"
+		"6A9BBADCAF73F968F875DEDC0A44F6B1"
+		"5CF2480E"                          // шифротекст
+	)) return FALSE;
 	// belt-cbc: тест A.12-1
     if (!cipher_decrypt(
         "belt-cbc256",                              // шифр
@@ -245,15 +245,15 @@ bool_t beltCBCTest()
 		"95B97A9B7907E4B020960455E46176F8"          // критические данные
     )) return FALSE;
 	// belt-cbc: тест A.12-2
-	// if (!cipher_decrypt(
-	//     "belt-cbc256",                              // шифр
-	//     beltH() + 64, 36,                           // шифротекст
-	//     beltH() + 128 + 32, 32,                     // ключ
-	//     beltH() + 192 + 16, 8,                      // синхропосылка
-	//     "730894D6158E17CC1600185A8F411CAB"
-	// 	"B6AB7AF8541CF85755B8EA27239F08D2"
-	// 	"166646E4"                                  // критические данные
-	// )) return FALSE;
+	if (!cipher_decrypt(
+	    "belt-cbc256",                              // шифр
+	    beltH() + 64, 36,                           // шифротекст
+	    beltH() + 128 + 32, 32,                     // ключ
+	    beltH() + 192 + 16, 8,                      // синхропосылка
+	    "730894D6158E17CC1600185A8F411CAB"
+		"B6AB7AF8541CF85755B8EA27239F08D2"
+		"166646E4"                                  // критические данные
+	)) return FALSE;
 
 	if (!cipher_unittest("belt-cbc256", "belt-hmac"))
 		return FALSE;
@@ -262,7 +262,7 @@ bool_t beltCBCTest()
 	if (!cipher_unittest("belt-cbc128", "belt-hmac"))
 		return FALSE;
 	if (!cipher_reinit_iv_enc("belt-cbc256", 16, 0, 0, 0))
-	 	return FALSE;
+	  	return FALSE;
 	if (!cipher_reinit_iv_dec("belt-cbc256", 16, 0, 0, 0))
 	 	return FALSE;
 	// все нормально

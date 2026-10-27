@@ -165,11 +165,11 @@ static const OSSL_PARAM* cipher_settable_ctx_params(
 }
 
 static int cipher_set_ctx_params(void *vctx, const OSSL_PARAM params[])
-{
-	unsigned int pad;
+{ 
+	unsigned int pad;	// ignore padding
 	for (; params != NULL && params->key != NULL; params++)
 		if (!strEq(params->key, OSSL_CIPHER_PARAM_PADDING) ||
-			!OSSL_PARAM_get_uint(params, &pad) || pad != 0)
+			!OSSL_PARAM_get_uint(params, &pad))
 			return 0;
 	return 1;
 }
@@ -205,22 +205,29 @@ typedef struct belt_ctx
 /* Повторная инициализация без ключа перезапускает режим (cms_pwri.c) */
 typedef void (*belt_start_i)(void* state, const octet key[], size_t len,
 	const octet iv[16]);
+typedef void (*belt_refresh_i)(void* state, const octet iv[16]);
 
-static int prvBelt_init(belt_ctx *ctx, belt_start_i start,
-	const unsigned char *key, size_t keylen, const unsigned char *iv,
-	int encrypt
+static int prvBelt_init(belt_ctx *ctx, belt_start_i start, 
+	belt_refresh_i refresh, const unsigned char *key, size_t keylen, 
+	const unsigned char *iv, int encrypt
 ) {
 	if (key && keylen != ctx->keylen)
 		return 0;
 	if (iv)
 		memCopy(ctx->iv, iv, ctx->ivlen);
+	else	
+		iv = ctx->iv;
 	if (key)
-	{
-		memCopy(ctx->key, key, keylen);
-		ctx->key_set = 1;
-	}
-	if (ctx->key_set)
-		start(ctx->state, ctx->key, ctx->keylen, ctx->iv);
+		start(ctx->state, key, ctx->keylen, iv);
+	else if (iv)
+		refresh(ctx->state, iv);	
+	// if (key)
+	// {
+	// 	memCopy(ctx->key, key, keylen);
+	// 	ctx->key_set = 1;
+	// }
+	// if (ctx->key_set)
+	// 	start(ctx->state, ctx->key, ctx->keylen, ctx->iv);
 	ctx->encrypt = encrypt;
 	return 1;
 }
@@ -308,7 +315,7 @@ const OSSL_DISPATCH prvBelt## mode ## keylen ##_functions[] = { \
 *******************************************************************************
 */
 
-#define FLAGS_BELT_ECB (EVP_CIPH_ECB_MODE |\
+#define FLAGS_BELT_ECB (EVP_CIPH_ECB_MODE | EVP_CIPH_FLAG_CTS |\
 	EVP_CIPH_CTRL_INIT | EVP_CIPH_RAND_KEY | EVP_CIPH_CUSTOM_COPY)
 
 static int prvBeltECB_get_ctx_params(void *vctx, OSSL_PARAM params[])
@@ -406,14 +413,16 @@ int prvBeltCBC_encrypt_init(
 	void *vctx, const unsigned char *key, size_t keylen, 
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	return prvBelt_init((belt_ctx *)vctx, beltCBCStart, key, keylen, iv, 1);
+	return prvBelt_init((belt_ctx *)vctx, beltCBCStart, beltCBCRefresh, 
+		key, keylen, iv, 1);
 }
 
 int prvBeltCBC_decrypt_init(
 	void *vctx, const unsigned char *key, size_t keylen,
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	return prvBelt_init((belt_ctx *)vctx, beltCBCStart, key, keylen, iv, 0);
+	return prvBelt_init((belt_ctx *)vctx, beltCBCStart, beltCBCRefresh,
+		key, keylen, iv, 0);
 }
 
 int prvBeltCBC_update(
@@ -479,14 +488,16 @@ int prvBeltCFB_encrypt_init(
 	void *vctx, const unsigned char *key, size_t keylen, 
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	return prvBelt_init((belt_ctx *)vctx, beltCFBStart, key, keylen, iv, 1);
+	return prvBelt_init((belt_ctx *)vctx, beltCFBStart, beltCFBRefresh,
+		key, keylen, iv, 1);
 }
 
 int prvBeltCFB_decrypt_init(
 	void *vctx, const unsigned char *key, size_t keylen,
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	return prvBelt_init((belt_ctx *)vctx, beltCFBStart, key, keylen, iv, 0);
+	return prvBelt_init((belt_ctx *)vctx, beltCFBStart, beltCFBRefresh,
+		key, keylen, iv, 0);
 }
 
 int prvBeltCFB_update(
@@ -547,14 +558,16 @@ int prvBeltCTR_encrypt_init(
 	void *vctx, const unsigned char *key, size_t keylen, 
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	return prvBelt_init((belt_ctx *)vctx, beltCTRStart, key, keylen, iv, 1);
+	return prvBelt_init((belt_ctx *)vctx, beltCTRStart, beltCTRRefresh,
+		key, keylen, iv, 1);
 }
 
 int prvBeltCTR_decrypt_init(
 	void *vctx, const unsigned char *key, size_t keylen,
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	return prvBelt_init((belt_ctx *)vctx, beltCTRStart, key, keylen, iv, 0);
+	return prvBelt_init((belt_ctx *)vctx, beltCTRStart,  beltCTRRefresh,
+		key, keylen, iv, 0);
 }
 
 int prvBeltCTR_update(
@@ -616,8 +629,6 @@ typedef struct belt_dwp_ctx
 	size_t block_len;		/*< длина блока */
 	octet state[];			/*< состояние beltDWP / beltCHE */
 } belt_dwp_ctx;
-
-typedef void (*belt_refresh_i)(void* state, const octet iv[16]);
 
 /* Ключ хранится в state. Повторная инициализация без ключа перезапускает
 режим на прежнем ключе с новой синхропосылкой */
