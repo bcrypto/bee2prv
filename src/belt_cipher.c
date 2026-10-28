@@ -221,13 +221,6 @@ static int prvBelt_init(belt_ctx *ctx, belt_start_i start,
 		start(ctx->state, key, ctx->keylen, iv);
 	else if (iv)
 		refresh(ctx->state, iv);	
-	// if (key)
-	// {
-	// 	memCopy(ctx->key, key, keylen);
-	// 	ctx->key_set = 1;
-	// }
-	// if (ctx->key_set)
-	// 	start(ctx->state, ctx->key, ctx->keylen, ctx->iv);
 	ctx->encrypt = encrypt;
 	return 1;
 }
@@ -621,27 +614,35 @@ DISPATCH_BELT_CIPHER(CTR, 256)
 	EVP_CIPH_FLAG_CUSTOM_CIPHER | EVP_CIPH_CUSTOM_COPY | EVP_CIPH_CUSTOM_IV |\
 	EVP_CIPH_FLAG_DEFAULT_ASN1)
 
-typedef struct belt_dwp_ctx
+typedef struct belt_aead_ctx
 {
     int encrypt;            /* 1 = encryption, 0 = decryption */
 	size_t keylen;			/*< длина ключа */ 
+	size_t ivlen;			/*< длина синхропосылки */ 
+	octet iv[16];			/*< синхропосылка */
 	octet block[8];			/*< блок данных (ловим имитовставку) */
 	size_t block_len;		/*< длина блока */
 	octet state[];			/*< состояние beltDWP / beltCHE */
-} belt_dwp_ctx;
+} belt_aead_ctx;
 
 /* Ключ хранится в state. Повторная инициализация без ключа перезапускает
 режим на прежнем ключе с новой синхропосылкой */
-static int prvBeltAEAD_init(belt_dwp_ctx *ctx, belt_start_i start,
+static int prvBeltAEAD_init(belt_aead_ctx *ctx, belt_start_i start,
 	belt_refresh_i refresh, const unsigned char *key, size_t keylen,
 	const unsigned char *iv, int encrypt
 ) {
 	if (key && keylen != ctx->keylen)
 		return 0;
+	if (iv)
+	{
+		memCopy(ctx->iv, iv, ctx->ivlen);
+		if (iv)
+			refresh(ctx->state, iv);
+	}
+	else	
+		iv = ctx->iv;
 	if (key)
 		start(ctx->state, key, keylen, iv);
-	else if (iv)
-		refresh(ctx->state, iv);
 	ctx->block_len = 0;
 	ctx->encrypt = encrypt;
 	return 1;
@@ -651,7 +652,7 @@ static int prvBeltDWP_encrypt_init(
 	void *vctx, const unsigned char *key, size_t keylen, 
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	return prvBeltAEAD_init((belt_dwp_ctx *)vctx, beltDWPStart,
+	return prvBeltAEAD_init((belt_aead_ctx *)vctx, beltDWPStart,
 		beltDWPRefresh, key, keylen, iv, 1);
 }
 
@@ -659,7 +660,7 @@ static int prvBeltDWP_decrypt_init(
     void *vctx, const unsigned char *key, size_t keylen,
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	return prvBeltAEAD_init((belt_dwp_ctx *)vctx, beltDWPStart,
+	return prvBeltAEAD_init((belt_aead_ctx *)vctx, beltDWPStart,
 		beltDWPRefresh, key, keylen, iv, 0);
 }
 
@@ -667,12 +668,14 @@ static int prvBeltDWP_update(
 	void *vctx, unsigned char *out, size_t *outlen,
     size_t outsize, const unsigned char *in, size_t inlen
 ) {
-    belt_dwp_ctx *ctx = (belt_dwp_ctx *)vctx;
+    belt_aead_ctx *ctx = (belt_aead_ctx *)vctx;
     if (ctx == NULL) 
 		return 0;
 	if (!out)
 	{
 		beltDWPStepI(in, inlen, ctx->state);
+		if (outlen != NULL)
+            *outlen = 0;
 		return 1;
 	}
 	// установить защиту
@@ -732,7 +735,7 @@ static int prvBeltDWP_update(
 static int prvBeltDWP_final(
 	void *vctx, unsigned char *out, size_t *outlen, size_t outsize
 ) {
-    belt_dwp_ctx *ctx = (belt_dwp_ctx *)vctx;
+    belt_aead_ctx *ctx = (belt_aead_ctx *)vctx;
     if (ctx == NULL) 
 		return 0;
     if (ctx->encrypt)
@@ -752,7 +755,7 @@ static int prvBeltDWP_final(
 
 int prvBeltDWP_get_ctx_params(void *vctx, OSSL_PARAM params[])
 {
-	belt_dwp_ctx *ctx = (belt_dwp_ctx *)vctx;
+	belt_aead_ctx *ctx = (belt_aead_ctx *)vctx;
     OSSL_PARAM *p;
 	SET_SIZE_PARAM("ivlen", 16)
 	SET_SIZE_PARAM("keylen", ctx->keylen)
@@ -780,7 +783,7 @@ static int prvBeltDWP128_get_params(OSSL_PARAM params[])
 	);
 }
 
-NEWCTX(belt_dwp_ctx, DWP, 128)
+NEWCTX(belt_aead_ctx, DWP, 128)
 DISPATCH_BELT_CIPHER(DWP, 128)
 /*
 *******************************************************************************
@@ -794,7 +797,7 @@ static int prvBeltDWP192_get_params(OSSL_PARAM params[])
 	);
 }
 
-NEWCTX(belt_dwp_ctx, DWP, 192)
+NEWCTX(belt_aead_ctx, DWP, 192)
 DISPATCH_BELT_CIPHER(DWP, 192)
 /*
 *******************************************************************************
@@ -808,7 +811,7 @@ static int prvBeltDWP256_get_params(OSSL_PARAM params[])
 	);
 }
 
-NEWCTX(belt_dwp_ctx, DWP, 256)
+NEWCTX(belt_aead_ctx, DWP, 256)
 DISPATCH_BELT_CIPHER(DWP, 256)
 
 /*
@@ -827,7 +830,7 @@ static int prvBeltCHE_encrypt_init(
 	void *vctx, const unsigned char *key, size_t keylen, 
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	return prvBeltAEAD_init((belt_dwp_ctx *)vctx, beltCHEStart,
+	return prvBeltAEAD_init((belt_aead_ctx *)vctx, beltCHEStart,
 		beltCHERefresh, key, keylen, iv, 1);
 }
 
@@ -835,7 +838,7 @@ static int prvBeltCHE_decrypt_init(
     void *vctx, const unsigned char *key, size_t keylen,
 	const unsigned char *iv, size_t ivlen, const OSSL_PARAM params[]
 ) {
-	return prvBeltAEAD_init((belt_dwp_ctx *)vctx, beltCHEStart,
+	return prvBeltAEAD_init((belt_aead_ctx *)vctx, beltCHEStart,
 		beltCHERefresh, key, keylen, iv, 0);
 }
 
@@ -843,12 +846,14 @@ static int prvBeltCHE_update(
 	void *vctx, unsigned char *out, size_t *outlen,
     size_t outsize, const unsigned char *in, size_t inlen
 ) {
-    belt_dwp_ctx *ctx = (belt_dwp_ctx *)vctx;
+    belt_aead_ctx *ctx = (belt_aead_ctx *)vctx;
     if (ctx == NULL) 
 		return 0;
 	if (!out)
 	{
 		beltCHEStepI(in, inlen, ctx->state);
+		if (outlen != NULL)
+            *outlen = 0;
 		return 1;
 	}
 	// установить защиту
@@ -905,7 +910,7 @@ static int prvBeltCHE_update(
 static int prvBeltCHE_final(
 	void *vctx, unsigned char *out, size_t *outlen, size_t outsize
 ) {
-    belt_dwp_ctx *ctx = (belt_dwp_ctx *)vctx;
+    belt_aead_ctx *ctx = (belt_aead_ctx *)vctx;
     if (ctx == NULL) 
 		return 0;
     if (ctx->encrypt)
@@ -928,21 +933,21 @@ static int prvBeltCHE_final(
 Алгоритм belt_che-128
 *******************************************************************************
 */
-NEWCTX(belt_dwp_ctx, CHE, 128)
+NEWCTX(belt_aead_ctx, CHE, 128)
 DISPATCH_BELT_CIPHER(CHE, 128)
 /*
 *******************************************************************************
 Алгоритм belt_che-192
 *******************************************************************************
 */
-NEWCTX(belt_dwp_ctx, CHE, 192)
+NEWCTX(belt_aead_ctx, CHE, 192)
 DISPATCH_BELT_CIPHER(CHE, 192)
 /*
 *******************************************************************************
 Алгоритм belt_che-256
 *******************************************************************************
 */
-NEWCTX(belt_dwp_ctx, CHE, 256)
+NEWCTX(belt_aead_ctx, CHE, 256)
 DISPATCH_BELT_CIPHER(CHE, 256)
 
 /*
