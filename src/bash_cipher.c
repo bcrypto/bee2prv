@@ -47,6 +47,7 @@ typedef struct bash_prg_ctx
 	octet block[32];		/*< блок данных (ловим имитовставку) */
 	octet iv[32];		    /*< блок данных для проверки имитовставки */
 	size_t block_len;		/*< длина блока */
+	enum { BASH_READY, BASH_ABSORBING_AAD, BASH_PROCESSING_PAYLOAD } operation;
 	int key_set;			/*< ключ установлен? */
 	octet key[60];			/*< ключ */
 	size_t key_len;			/*< длина ключа */
@@ -79,7 +80,7 @@ static int prvBashPrgAE_init(bash_prg_ctx *ctx, const unsigned char *key,
 	{
 		bashPrgStart(ctx->state, ctx->l, ctx->d, ctx->ann, ctx->ann_len,
 			ctx->key, ctx->key_len);
-		encrypt ? bashPrgEncrStart(ctx->state) : bashPrgDecrStart(ctx->state);
+		ctx->operation = BASH_READY;
 	}
 	ctx->block_len = 0;
 	ctx->encrypt = encrypt;
@@ -104,6 +105,18 @@ static int prvBashPrgAE_decrypt_init(
 		0);
 }
 
+static void bash_start_payload(bash_prg_ctx *ctx)
+{
+    if (ctx->operation != BASH_PROCESSING_PAYLOAD)
+    {
+        if (ctx->encrypt)
+            bashPrgEncrStart(ctx->state);
+        else
+            bashPrgDecrStart(ctx->state);
+        ctx->operation = BASH_PROCESSING_PAYLOAD;
+    }
+}
+
 static int prvBashPrgAE_update(
 	void *vctx, unsigned char *out, size_t *outlen,
     size_t outsize, const unsigned char *in, size_t inlen
@@ -111,7 +124,23 @@ static int prvBashPrgAE_update(
     bash_prg_ctx *ctx = (bash_prg_ctx *)vctx;
     if (ctx == NULL) 
 		return 0;
-	// установить защиту
+	if (!ctx->key_set)
+        return 0;
+    if (!out)
+    {
+        if (ctx->operation == BASH_PROCESSING_PAYLOAD)
+            return 0;
+        if (ctx->operation == BASH_READY)
+        {
+            bashPrgAbsorbStart(ctx->state);
+            ctx->operation = BASH_ABSORBING_AAD;
+        }
+        bashPrgAbsorbStep(in, inlen, ctx->state);
+        *outlen = 0;
+        return 1;
+    }
+    bash_start_payload(ctx);
+    // установить защиту
 	if (ctx->encrypt)
 	{
 		// обработать критические данные
@@ -137,7 +166,7 @@ static int prvBashPrgAE_update(
 			// обработать октеты in
 			memMove(out, in, l - lb);
             bashPrgDecrStep(out, l - lb, ctx->state);
-			out += l - lb, *outlen += l - lb;
+			*outlen += l - lb;
 			// обновить block
 			if (lb < ctx->block_len)
 			{
@@ -163,8 +192,9 @@ static int prvBashPrgAE_final(
 	void *vctx, unsigned char *out, size_t *outlen, size_t outsize
 ) {
     bash_prg_ctx *ctx = (bash_prg_ctx *)vctx;
-    if (ctx == NULL) 
+    if (ctx == NULL || !ctx->key_set)
 		return 0;
+    bash_start_payload(ctx);
     if (ctx->encrypt)
     {
         // вычислить и отправить имитовставку
@@ -195,7 +225,7 @@ int prvBashPrgAE_get_ctx_params(void *vctx, OSSL_PARAM params[])
     OSSL_PARAM *p;
 
     p = OSSL_PARAM_locate(params, "ivlen");
-    if (p != NULL && !OSSL_PARAM_set_size_t(p, ctx->keylen)) {
+    if (p != NULL && !OSSL_PARAM_set_size_t(p, ctx->ann_len)) {
         ERR_raise(ERR_LIB_PROV, PROV_R_FAILED_TO_SET_PARAMETER);
         return 0;
     }
@@ -207,6 +237,37 @@ int prvBashPrgAE_get_ctx_params(void *vctx, OSSL_PARAM params[])
     return 1;
 }
 
+static const OSSL_PARAM *bash_settable(void *ctx, void *provctx)
+{
+    static const OSSL_PARAM params[] = {
+        OSSL_PARAM_size_t("ivlen", NULL),
+        OSSL_PARAM_size_t("keylen", NULL),
+        OSSL_PARAM_END
+    };
+    return params;
+}
+
+static int bash_set_params(void *vctx, const OSSL_PARAM params[])
+{
+    bash_prg_ctx *ctx = vctx;
+    const OSSL_PARAM *p = OSSL_PARAM_locate_const(params, "keylen");
+    size_t len;
+    if (p && (!OSSL_PARAM_get_size_t(p, &len) || len != ctx->keylen))
+        return 0;
+    p = OSSL_PARAM_locate_const(params, "ivlen");
+    if (p) {
+        if (!OSSL_PARAM_get_size_t(p, &len) || len > sizeof(ctx->ann) || len % 4)
+            return 0;
+        ctx->ann_len = len;
+    }
+    return 1;
+}
+
+static void *bash_dupctx(void *ctx)
+{
+    return blobCopy(0, ctx);
+}
+
 #define BASH_PRG_AE_NEWCTX(ll, dd) \
 static void *prvBashPrgAE## ll ## dd ##_newctx(void *provctx) \
 { \
@@ -214,7 +275,7 @@ static void *prvBashPrgAE## ll ## dd ##_newctx(void *provctx) \
 	memSetZero(ctx, sizeof(bash_prg_ctx) + bashPrg_keep()); \
     ctx->l = ll; \
     ctx->d = dd; \
-	ctx->keylen = ctx->l / 8; \
+	ctx->ann_len = ctx->keylen = ctx->l / 8; \
     return (void*)ctx; \
 }
 
@@ -222,6 +283,9 @@ static void *prvBashPrgAE## ll ## dd ##_newctx(void *provctx) \
 const OSSL_DISPATCH prvBashPrgAE## l ## d ##_functions[] = { \
     { OSSL_FUNC_CIPHER_NEWCTX, \
 		(void (*)(void))prvBashPrgAE## l ## d ##_newctx }, \
+    { OSSL_FUNC_CIPHER_DUPCTX, (void (*)(void))bash_dupctx }, \
+    { OSSL_FUNC_CIPHER_SETTABLE_CTX_PARAMS, (void (*)(void))bash_settable }, \
+    { OSSL_FUNC_CIPHER_SET_CTX_PARAMS, (void (*)(void))bash_set_params }, \
     { OSSL_FUNC_CIPHER_FREECTX, (void (*)(void))prvBashPrgAE_freectx }, \
     { OSSL_FUNC_CIPHER_ENCRYPT_INIT, \
 		(void (*)(void))prvBashPrgAE_encrypt_init }, \

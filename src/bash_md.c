@@ -33,9 +33,10 @@ typedef struct bash_ctx
 */
 static void* prvBash_newctx(size_t md_len) 
 {
-    blob_t blob = blobCreate(sizeof(bash_ctx)+bashHash_keep());
-	bash_ctx* ctx = (bash_ctx*) blob;
-	ctx->state = (void*) blob + sizeof(bash_ctx);
+	bash_ctx* ctx = blobCreate(sizeof(*ctx) + bashHash_keep());
+	if (!ctx)
+		return NULL;
+	ctx->state = ctx + 1;
 	ctx->md_len = md_len;
 	return ctx;
 }
@@ -79,8 +80,10 @@ static void prvBash_free(void *vctx)
 
 static void *prvBash_dupctx(void *vctx) 
 {
-	blob_t blob = blobCopy(0, vctx);
-    return (void*)blob;
+	bash_ctx* ctx = blobCopy(0, vctx);
+	if (ctx)
+		ctx->state = ctx + 1;
+	return ctx;
 }
 
 /*
