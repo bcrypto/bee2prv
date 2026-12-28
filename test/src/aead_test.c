@@ -329,7 +329,7 @@ bool_t cipher_reinit_iv_enc(const char* cipher_name, int block_len,
 	octet out2[512];
 	int len1 = 0;
 	int len2 = 0;
-	const EVP_CIPHER* cipher = EVP_get_cipherbyname(cipher_name);
+	EVP_CIPHER* cipher = EVP_CIPHER_fetch(NULL, cipher_name, NULL);
 	EVP_CIPHER_CTX* ctx1 = EVP_CIPHER_CTX_new();
 	EVP_CIPHER_CTX* ctx2 = EVP_CIPHER_CTX_new();
 
@@ -409,6 +409,8 @@ bool_t cipher_reinit_iv_enc(const char* cipher_name, int block_len,
 		fprintf(stderr, "iv ignored on re-init without key (%s)\n",
 			cipher_name);
 err:
+	if (cipher)
+		EVP_CIPHER_free(cipher);
 	EVP_CIPHER_CTX_free(ctx2);
 	EVP_CIPHER_CTX_free(ctx1);
 	return ret;
@@ -427,7 +429,7 @@ bool_t cipher_reinit_iv_dec(const char* cipher_name, int block_len,
 	int ct_len = 0;
 	int pt_len = 0;
 	int len = 0;
-	const EVP_CIPHER* cipher = EVP_get_cipherbyname(cipher_name);
+	EVP_CIPHER* cipher = EVP_CIPHER_fetch(NULL, cipher_name, NULL);
 	EVP_CIPHER_CTX* ctx1 = EVP_CIPHER_CTX_new();
 	EVP_CIPHER_CTX* ctx2 = EVP_CIPHER_CTX_new();
 
@@ -512,6 +514,8 @@ bool_t cipher_reinit_iv_dec(const char* cipher_name, int block_len,
 		fprintf(stderr, "iv ignored on re-init without key (%s)\n",
 			cipher_name);
 err:
+	if (cipher)
+		EVP_CIPHER_free(cipher);
 	EVP_CIPHER_CTX_free(ctx2);
 	EVP_CIPHER_CTX_free(ctx1);
 	return ret;
