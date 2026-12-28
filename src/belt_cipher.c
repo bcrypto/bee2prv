@@ -211,7 +211,7 @@ static int prvBelt_init(belt_ctx *ctx, belt_start_i start,
 	belt_refresh_i refresh, const unsigned char *key, size_t keylen, 
 	const unsigned char *iv, int encrypt
 ) {
-	if (key && keylen != ctx->keylen)
+	if (!ctx || (key && keylen != ctx->keylen))
 		return 0;
 	if (iv)
 		memCopy(ctx->iv, iv, ctx->ivlen);
@@ -618,7 +618,7 @@ typedef struct belt_aead_ctx
 {
     int encrypt;            /* 1 = encryption, 0 = decryption */
 	size_t keylen;			/*< длина ключа */ 
-	size_t ivlen;			/*< длина синхропосылки */ 
+	int key_set;
 	octet iv[16];			/*< синхропосылка */
 	octet block[8];			/*< блок данных (ловим имитовставку) */
 	size_t block_len;		/*< длина блока */
@@ -635,14 +635,17 @@ static int prvBeltAEAD_init(belt_aead_ctx *ctx, belt_start_i start,
 		return 0;
 	if (iv)
 	{
-		memCopy(ctx->iv, iv, ctx->ivlen);
-		if (iv)
+		memCopy(ctx->iv, iv, sizeof(ctx->iv));
+		if (!key && ctx->key_set)
 			refresh(ctx->state, iv);
 	}
 	else	
 		iv = ctx->iv;
 	if (key)
+	{
 		start(ctx->state, key, keylen, iv);
+		ctx->key_set = 1;
+	}
 	ctx->block_len = 0;
 	ctx->encrypt = encrypt;
 	return 1;
@@ -710,7 +713,7 @@ static int prvBeltDWP_update(
 			memMove(out, in, l - lb);
 			beltDWPStepA(out, l - lb, ctx->state);
 			beltDWPStepD(out, l - lb, ctx->state);
-			out += l - lb, *outlen += l - lb;
+			*outlen += l - lb;
 			// обновить block
 			if (lb < ctx->block_len)
 			{
@@ -885,7 +888,7 @@ static int prvBeltCHE_update(
 			memMove(out, in, l - lb);
 			beltCHEStepA(out, l - lb, ctx->state);
 			beltCHEStepD(out, l - lb, ctx->state);
-			out += l - lb, *outlen += l - lb;
+			*outlen += l - lb;
 			// обновить block
 			if (lb < ctx->block_len)
 			{
