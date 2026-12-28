@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.5...4.0)
 project(BEE2PRV
-  VERSION 0.2.2
+  VERSION 0.4.0
   LANGUAGES C
 )
 

@@ -11,7 +11,7 @@ ARG OPENSSL_TAG=openssl-4.0.0
 ENV BEE2PRV_INSTALL_DIR=/opt/bee2prv
 COPY . /usr/src/bee2prv
 WORKDIR /usr/src/bee2prv
-RUN OPENSSL_TAG=$OPENSSL_TAG scripts/build.sh
+RUN OPENSSL_TAG=$OPENSSL_TAG scripts/build.sh -s -b
 
 ENV PATH=/opt/bee2prv/bin:$PATH \
 	OPENSSL_CONF=/opt/bee2prv/openssl.cnf \
